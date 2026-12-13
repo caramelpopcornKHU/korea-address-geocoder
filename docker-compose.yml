@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgis/postgis:18-3.7
+    container_name: geo-postgis
+    environment:
+      POSTGRES_USER: geo
+      POSTGRES_DB: geo
+      POSTGRES_PASSWORD: ${GEO_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./data/raw:/data/raw:ro
+      - ./data/eval:/data/eval:ro
+volumes:
+  pgdata:
+    # DB가 저장되는 Docker 볼륨 이름. .env의 GEO_PGDATA_VOLUME으로 바꿀 수 있다
+    # (새로 구축해 볼 때 지금 DB를 지우지 않고 다른 볼륨에 만들기 위해).
+    name: ${GEO_PGDATA_VOLUME:-geodataproject_pgdata}

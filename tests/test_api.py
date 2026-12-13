@@ -1,0 +1,126 @@
+"""API 테스트. 좌표 값은 출력하지 않는다 — 범위 안에 있는지 여부(bool)만 검사한다.
+(assert에 좌표가 든 식을 직접 쓰지 않는다: 실패 메시지에 값이 찍히기 때문)
+"""
+import pytest
+from fastapi.testclient import TestClient
+
+from api.main import app
+from engine.db import conn
+
+client = TestClient(app)
+
+
+def in_gangnam(pt):
+    return pt is not None and 127.01 <= pt["lon"] <= 127.14 and 37.45 <= pt["lat"] <= 37.54
+
+
+def test_ok_road():
+    r = client.get("/geocode", params={"q": "서울특별시 강남구 테헤란로 152, 3층"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "ok"
+    res = body["result"]
+    assert res["mgmt_no"] == "1168010100107370000023659"
+    assert res["road_addr"] == "서울특별시 강남구 테헤란로 152"
+    assert res["jibun_addr"] == "서울특별시 강남구 역삼동 737"
+    center_ok = in_gangnam(res["center"])
+    entr_ok = res["entrance"] is None or in_gangnam(res["entrance"])
+    assert center_ok
+    assert entr_ok
+
+
+def test_ambiguous_has_no_coords():
+    body = client.get("/geocode", params={"q": "현대아파트"}).json()
+    assert body["status"] == "ambiguous"
+    assert body["candidate_count"] > 1
+    assert "result" not in body
+    no_coord_keys = all("center" not in c and "entrance" not in c for c in body["candidates"])
+    assert no_coord_keys
+
+
+def test_other_region_answers():
+    """강남구 버전에서는 '범위 밖'이던 주소도 전국 엔진은 답한다."""
+    body = client.get("/geocode", params={"q": "서울특별시 서초구 강남대로 373"}).json()
+    assert body["status"] == "ok"
+    assert body["level"] == "ROAD"
+    assert body["result"]["road_addr"] == "서울특별시 서초구 강남대로 373"
+
+
+def test_empty_query_rejected():
+    assert client.get("/geocode", params={"q": ""}).status_code == 422
+
+
+def _lonlat(sql):
+    """DB에서 점 하나를 4326으로 꺼낸다(출력하지 않음)."""
+    with conn().cursor() as cur:
+        cur.execute(sql)
+        return cur.fetchone()
+
+
+def test_reverse_ok_returns_address_without_coords():
+    lon, lat, mgmt_no = _lonlat("""SELECT ST_X(ST_Transform(center, 4326)), ST_Y(ST_Transform(center, 4326)), mgmt_no
+                                   FROM kr.addr WHERE center IS NOT NULL AND retired_on IS NULL
+                                     AND mgmt_no LIKE '11680%%' ORDER BY mgmt_no LIMIT 1""")
+    r = client.get("/reverse", params={"lat": lat, "lon": lon})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "ok"
+    res = body["result"]
+    same_addr = res["mgmt_no"] == mgmt_no
+    assert same_addr
+    assert res["road_addr"].startswith("서울특별시 강남구 ")
+    assert res["dist_m"] < 1
+    assert res["retired"] is False
+    no_coord_keys = "center" not in res and "entrance" not in res
+    assert no_coord_keys
+
+
+def test_reverse_other_region_answers():
+    lon, lat = _lonlat("""SELECT ST_X(ST_Transform(center, 4326)), ST_Y(ST_Transform(center, 4326))
+                          FROM kr.addr WHERE center IS NOT NULL AND retired_on IS NULL
+                            AND mgmt_no LIKE '11440%%' ORDER BY mgmt_no LIMIT 1""")   # 마포구
+    body = client.get("/reverse", params={"lat": lat, "lon": lon}).json()
+    assert body["status"] == "ok"
+    assert body["level"] == "BUILDING"
+    assert body["result"]["road_addr"].startswith("서울특별시 마포구 ")
+
+
+def test_reverse_sea_not_found():
+    body = client.get("/reverse", params={"lat": 37.0, "lon": 130.5}).json()   # 동해 한가운데
+    assert body["status"] == "not_found"
+    assert "result" not in body
+
+
+def test_reverse_rejects_out_of_korea():
+    assert client.get("/reverse", params={"lat": 51.5, "lon": -0.1}).status_code == 422
+
+
+def test_no_coords_address():
+    """대표 건물에 좌표가 없는 주소 하나를 DB에서 골라 'no_coords'와 빈 좌표를 확인한다."""
+    with conn().cursor() as cur:
+        cur.execute("""SELECT concat_ws(' ', r.sido_nm, nullif(r.sgg_nm, '')), r.road_nm, a.ug, a.bon, a.bu
+                       FROM kr.addr a JOIN kr.road r ON (r.road_cd, r.emd_seq) = (a.road_cd, a.emd_seq)
+                       WHERE a.center IS NULL AND a.retired_on IS NULL LIMIT 1""")
+        row = cur.fetchone()
+    if row is None:
+        pytest.skip("좌표 없는 주소 없음")
+    region, road, ug, bon, bu = row
+    q = f"{region} {road} {'지하 ' if ug else ''}{bon}{f'-{bu}' if bu else ''}"
+    body = client.get("/geocode", params={"q": q}).json()
+    assert body["status"] == "no_coords"
+    center_empty = body["result"]["center"] is None
+    assert center_empty
+
+
+def test_same_lot_gives_lot_point():
+    """같은 지번에 건물 여러 채 → 상태는 모호, result에 그 지번 필지 점(건물 미확정), 후보 목록."""
+    b = client.get("/geocode", params={"q": "서울특별시 강남구 일원동621"}).json()
+    assert b["status"] == "ambiguous" and b["level"] == "LOT" and b["reason_code"] == "SAME_LOT"
+    assert b["result"]["center"] and b["result"]["building"] is None
+    assert b["result"]["lot_addr"].endswith("일원동 621")
+    assert b["candidate_count"] >= 2 and all("center" not in c for c in b["candidates"])
+
+
+def test_multi_region_has_no_point():
+    b = client.get("/geocode", params={"q": "중앙로 1"}).json()
+    assert b["status"] == "ambiguous" and b["reason_code"] == "MULTI_REGION" and not b.get("result")

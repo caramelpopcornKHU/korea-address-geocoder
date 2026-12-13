@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="928" viewBox="0 0 1280 928" font-family="'Malgun Gothic','Noto Sans KR',sans-serif">
+<rect width="1280" height="928" fill="#ffffff"/>
+<text x="40" y="52" font-size="28" fill="#1f2328" font-weight="bold" text-anchor="start">예시 4 · 건물이 없는 땅</text>
+<text x="40" y="84" font-size="16" fill="#59636e" font-weight="normal" text-anchor="start">주소DB에는 건물이 있는 지번만 있다. 없으면 연속지적도에서 그 땅(필지)을 찾는다</text>
+<rect x="40" y="110" width="1200" height="76" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+<rect x="40" y="110" width="210" height="76" rx="12" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="96" y="154" font-size="18" fill="#1f2328" font-weight="bold" text-anchor="start">입력</text>
+<rect x="280" y="126" width="305" height="44" rx="8" fill="#fff" stroke="#1f2328" stroke-width="2"/>
+<text x="300" y="156" font-size="22" fill="#1f2328" font-weight="bold" text-anchor="start">서울 강남구 세곡동 76-3</text>
+<line x1="145.0" y1="186" x2="145.0" y2="212" stroke="#59636e" stroke-width="2"/><path d="M139.0,210 L145.0,220 L151.0,210 Z" fill="#59636e"/>
+<rect x="40" y="220" width="1200" height="76" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+<rect x="40" y="220" width="210" height="76" rx="12" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<circle cx="70" cy="258.0" r="15" fill="#1f2328"/>
+<text x="70" y="264" font-size="16" fill="#fff" font-weight="bold" text-anchor="middle">1</text>
+<text x="96" y="258" font-size="18" fill="#1f2328" font-weight="bold" text-anchor="start">다듬기</text>
+<text x="96" y="280" font-size="13" fill="#59636e" font-weight="normal" text-anchor="start">공백·지역·쉼표 뒤</text>
+<rect x="280" y="240" width="144" height="36" rx="18" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="292" y="264" font-size="14" fill="#59636e" font-weight="normal" text-anchor="start">시도</text>
+<text x="332" y="264" font-size="16" fill="#1f2328" font-weight="bold" text-anchor="start">서울특별시</text>
+<rect x="436" y="240" width="126" height="36" rx="18" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="448" y="264" font-size="14" fill="#59636e" font-weight="normal" text-anchor="start">시군구</text>
+<text x="502" y="264" font-size="16" fill="#1f2328" font-weight="bold" text-anchor="start">강남구</text>
+<rect x="574" y="240" width="158" height="36" rx="18" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="586" y="264" font-size="14" fill="#59636e" font-weight="normal" text-anchor="start">본문</text>
+<text x="626" y="264" font-size="16" fill="#1f2328" font-weight="bold" text-anchor="start">세곡동 76-3</text>
+<line x1="145.0" y1="296" x2="145.0" y2="322" stroke="#59636e" stroke-width="2"/><path d="M139.0,320 L145.0,330 L151.0,320 Z" fill="#59636e"/>
+<rect x="40" y="330" width="1200" height="76" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+<rect x="40" y="330" width="210" height="76" rx="12" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<circle cx="70" cy="368.0" r="15" fill="#1f2328"/>
+<text x="70" y="374" font-size="16" fill="#fff" font-weight="bold" text-anchor="middle">2</text>
+<text x="96" y="368" font-size="18" fill="#1f2328" font-weight="bold" text-anchor="start">모양 읽기</text>
+<text x="96" y="390" font-size="13" fill="#59636e" font-weight="normal" text-anchor="start">어떤 주소 모양인가</text>
+<rect x="280" y="350" width="72" height="36" rx="18" fill="#fff" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="292" y="374" font-size="16" fill="#59636e" font-weight="bold" text-anchor="start">도로명</text>
+<rect x="364" y="350" width="81" height="36" rx="18" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="376" y="374" font-size="16" fill="#0969da" font-weight="bold" text-anchor="start">동 지번</text>
+<text x="461" y="374" font-size="15" fill="#0969da" font-weight="normal" text-anchor="start">세곡동 + 76-3</text>
+<rect x="587" y="350" width="81" height="36" rx="18" fill="#fff" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="599" y="374" font-size="16" fill="#59636e" font-weight="bold" text-anchor="start">리 지번</text>
+<rect x="680" y="350" width="141" height="36" rx="18" fill="#fff" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="692" y="374" font-size="16" fill="#59636e" font-weight="bold" text-anchor="start">그 밖(이름 등)</text>
+<line x1="145.0" y1="406" x2="145.0" y2="432" stroke="#59636e" stroke-width="2"/><path d="M139.0,430 L145.0,440 L151.0,430 Z" fill="#59636e"/>
+<rect x="40" y="440" width="1200" height="172" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+<rect x="40" y="440" width="210" height="172" rx="12" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<circle cx="70" cy="526.0" r="15" fill="#1f2328"/>
+<text x="70" y="532" font-size="16" fill="#fff" font-weight="bold" text-anchor="middle">3</text>
+<text x="96" y="526" font-size="18" fill="#1f2328" font-weight="bold" text-anchor="start">찾기</text>
+<text x="96" y="548" font-size="13" fill="#59636e" font-weight="normal" text-anchor="start">위에서부터, 찾으면 멈춤</text>
+<rect x="280" y="462" width="142" height="62" rx="10" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
+<text x="351" y="488" font-size="14" fill="#59636e" font-weight="bold" text-anchor="middle">1</text>
+<text x="351" y="510" font-size="16" fill="#59636e" font-weight="bold" text-anchor="middle">도로명</text>
+<text x="431" y="499" font-size="16" fill="#8c959f" font-weight="bold" text-anchor="middle">→</text>
+<text x="351" y="550" font-size="14" fill="#59636e" font-weight="normal" text-anchor="middle">✗ 도로명</text>
+<text x="351" y="570" font-size="14" fill="#59636e" font-weight="normal" text-anchor="middle">모양 아님</text>
+<rect x="440" y="462" width="142" height="62" rx="10" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
+<text x="511" y="488" font-size="14" fill="#59636e" font-weight="bold" text-anchor="middle">2</text>
+<text x="511" y="510" font-size="16" fill="#59636e" font-weight="bold" text-anchor="middle">지번</text>
+<text x="591" y="499" font-size="16" fill="#8c959f" font-weight="bold" text-anchor="middle">→</text>
+<text x="511" y="550" font-size="14" fill="#59636e" font-weight="normal" text-anchor="middle">✗ 주소DB에 없음</text>
+<text x="511" y="570" font-size="14" fill="#59636e" font-weight="normal" text-anchor="middle">(건물 없음)</text>
+<rect x="600" y="462" width="142" height="62" rx="10" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
+<text x="671" y="488" font-size="14" fill="#59636e" font-weight="bold" text-anchor="middle">3</text>
+<text x="671" y="510" font-size="16" fill="#59636e" font-weight="bold" text-anchor="middle">도로명 오타</text>
+<text x="751" y="499" font-size="16" fill="#8c959f" font-weight="bold" text-anchor="middle">→</text>
+<text x="671" y="550" font-size="14" fill="#59636e" font-weight="normal" text-anchor="middle">✗ 지번 모양이라</text>
+<text x="671" y="570" font-size="14" fill="#59636e" font-weight="normal" text-anchor="middle">건너뜀</text>
+<rect x="760" y="462" width="142" height="62" rx="10" fill="#ddf4ff" stroke="#0969da" stroke-width="2.5"/>
+<text x="831" y="488" font-size="14" fill="#0969da" font-weight="bold" text-anchor="middle">4</text>
+<text x="831" y="510" font-size="16" fill="#0969da" font-weight="bold" text-anchor="middle">필지(땅)</text>
+<text x="911" y="499" font-size="16" fill="#8c959f" font-weight="bold" text-anchor="middle">→</text>
+<text x="831" y="550" font-size="14" fill="#0969da" font-weight="bold" text-anchor="middle">✓ 연속지적도에</text>
+<text x="831" y="570" font-size="14" fill="#0969da" font-weight="bold" text-anchor="middle">필지 있음</text>
+<rect x="920" y="462" width="142" height="62" rx="10" fill="#fff" stroke="#d0d7de" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="991" y="488" font-size="14" fill="#afb8c1" font-weight="bold" text-anchor="middle">5</text>
+<text x="991" y="510" font-size="16" fill="#afb8c1" font-weight="bold" text-anchor="middle">'로·동' 빠짐</text>
+<text x="1071" y="499" font-size="16" fill="#8c959f" font-weight="bold" text-anchor="middle">→</text>
+<text x="991" y="550" font-size="14" fill="#59636e" font-weight="normal" text-anchor="middle"></text>
+<rect x="1080" y="462" width="142" height="62" rx="10" fill="#fff" stroke="#d0d7de" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="1151" y="488" font-size="14" fill="#afb8c1" font-weight="bold" text-anchor="middle">6</text>
+<text x="1151" y="510" font-size="16" fill="#afb8c1" font-weight="bold" text-anchor="middle">건물명</text>
+<text x="1151" y="550" font-size="14" fill="#59636e" font-weight="normal" text-anchor="middle"></text>
+<text x="280" y="596" font-size="14" fill="#59636e" font-weight="normal" text-anchor="start">✓ 여기서 찾고 멈춤   ✗ 이 단계에선 못 찾아 다음으로   점선 = 가지 않은 단계</text>
+<line x1="145.0" y1="612" x2="145.0" y2="638" stroke="#59636e" stroke-width="2"/><path d="M139.0,636 L145.0,646 L151.0,636 Z" fill="#59636e"/>
+<rect x="40" y="646" width="1200" height="76" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+<rect x="40" y="646" width="210" height="76" rx="12" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<circle cx="70" cy="684.0" r="15" fill="#1f2328"/>
+<text x="70" y="690" font-size="16" fill="#fff" font-weight="bold" text-anchor="middle">4</text>
+<text x="96" y="684" font-size="18" fill="#1f2328" font-weight="bold" text-anchor="start">표시 붙이기</text>
+<text x="96" y="706" font-size="13" fill="#59636e" font-weight="normal" text-anchor="start">어떻게 찾았나</text>
+<rect x="280" y="666" width="132" height="36" rx="18" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="292" y="690" font-size="14" fill="#59636e" font-weight="normal" text-anchor="start">level</text>
+<text x="345" y="690" font-size="16" fill="#1f2328" font-weight="bold" text-anchor="start">PARCEL</text>
+<rect x="424" y="666" width="173" height="36" rx="18" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="436" y="690" font-size="16" fill="#1f2328" font-weight="bold" text-anchor="start">필지 수준 (참고용)</text>
+<line x1="145.0" y1="722" x2="145.0" y2="748" stroke="#59636e" stroke-width="2"/><path d="M139.0,746 L145.0,756 L151.0,746 Z" fill="#59636e"/>
+<rect x="40" y="756" width="1200" height="132" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+<rect x="40" y="756" width="210" height="132" rx="12" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="96" y="828" font-size="18" fill="#1f2328" font-weight="bold" text-anchor="start">출력</text>
+<rect x="280" y="776" width="160" height="36" rx="18" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="292" y="800" font-size="16" fill="#1a7f37" font-weight="bold" text-anchor="start">ok · 하나로 확정</text>
+<text x="284" y="838" font-size="17" fill="#1f2328" font-weight="bold" text-anchor="start">필지: 서울특별시 강남구 세곡동 76-3 (지목 대)</text>
+<text x="284" y="868" font-size="15" fill="#59636e" font-weight="normal" text-anchor="start">· 좌표: 필지 안의 한 점 (x, y) · 측량 효력 없음, 입구 아님</text>
+</svg>

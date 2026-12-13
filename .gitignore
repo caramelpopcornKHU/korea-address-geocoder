@@ -1,0 +1,12 @@
+# 내비게이션용DB·주소DB·연속지적도 원본과 시험지: 국외 반출 금지, 로컬에만
+data/
+# 비밀값
+.env
+.env.*
+!.env.example
+# 실행 기록·행별 결과(좌표·주소 원문이 섞일 수 있음)
+logs/
+eval/results/
+__pycache__/
+*.pyc
+.pytest_cache/

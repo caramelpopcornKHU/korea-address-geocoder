@@ -1,0 +1,7 @@
+# 엔진·API·평가 (Python 3.12에서 확인한 버전)
+fastapi==0.165.2
+uvicorn==0.55.0
+psycopg[binary]==3.3.10
+httpx==0.29.0
+python-dotenv==1.2.4
+pytest==9.2.0
