@@ -16,7 +16,7 @@
 | `engine/parcel.py` | 연속지적도 SQL(`ParcelStore`): 지번→필지, 점→필지, 후보들의 공통 필지 |
 | `engine/matchers.py` | 찾기 단계(아래 순서)와 단계들이 함께 쓰는 찾기 함수 |
 | `engine/geocoder.py` | `Geocoder`: 단계를 차례로 시도하고 표시(level·flags·reason_code)를 붙인다 |
-| `engine/reverse.py` | `ReverseGeocoder`: 가장 가까운 건물, 없으면 필지 |
+| `engine/reverse.py` | `ReverseGeocoder`: 점이 든 건물(전자지도 도형), 없으면 가장 가까운 건물 경계, 300m 밖이면 필지 |
 | `engine/detail.py` | 관리번호 → 도로명·지번 주소와 좌표 (응답용) |
 | `api/main.py` | FastAPI. 엔진의 답을 JSON으로 바꾼다 (127.0.0.1 전용) |
 

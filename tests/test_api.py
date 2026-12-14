@@ -81,7 +81,7 @@ def test_reverse_other_region_answers():
                             AND mgmt_no LIKE '11440%%' ORDER BY mgmt_no LIMIT 1""")   # 마포구
     body = client.get("/reverse", params={"lat": lat, "lon": lon}).json()
     assert body["status"] == "ok"
-    assert body["level"] == "BUILDING"
+    assert body["level"] in ("BUILDING_INSIDE", "BUILDING_NEAREST")
     assert body["result"]["road_addr"].startswith("서울특별시 마포구 ")
 
 

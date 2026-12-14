@@ -138,8 +138,11 @@ def score_reverse(split, cur):
             continue
         res = reverse.reverse(float(r["x"]), float(r["y"]), int(r["srid"]))
         ok = {r["truth_mgmt_no"]} | same_lot(cur, r["truth_mgmt_no"])
-        g[r["type"]][judge_reverse(res, ok)] += 1
+        verdict = judge_reverse(res, ok)
+        g[r["type"]][verdict] += 1
         g[r["type"]]["parcel"] += res.level == "PARCEL"
+        # 다른 건물로 답했는데 점이 그 건물 도형 안에 있었다 = 옮긴 점이 옆 건물 안에 떨어져 원래 건물을 맞힐 수 없는 입력
+        g[r["type"]]["wrong_inside"] += verdict == "wrong" and res.level == "BUILDING_INSIDE"
     return len(rows), g
 
 
@@ -148,7 +151,7 @@ def print_reverse(n_points, g):
     for k in sorted(g, key=lambda s: int(s[2:-1])):            # 유형 이름('D_0m'·'D_20m')의 거리 순
         c = g[k]; n = c["correct"] + c["wrong"] + c["no_answer"]
         print(f"  {k:<8}{n:>6}  같은 건물·지번 {c['correct']/n:.1%}  다른 건물 {c['wrong']/n:.1%}  무응답 {c['no_answer']/n:.1%}"
-              f"  (무응답 중 필지답 {c['parcel']}, 정답사라짐 제외 {c['gone']})")
+              f"  (다른 건물 중 점이 그 건물 안 {c['wrong_inside']}, 무응답 중 필지답 {c['parcel']}, 정답사라짐 제외 {c['gone']})")
 
 
 def main():

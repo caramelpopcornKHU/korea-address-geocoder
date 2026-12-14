@@ -177,14 +177,19 @@ class GeocodeResult:
         return d
 
 
+# 역지오코딩에서 건물 주소로 답한 수준
+BUILDING_LEVELS = ("BUILDING_INSIDE", "BUILDING_NEAREST")
+
+
 @dataclass
 class ReverseResult:
     """좌표 → 주소 찾기의 답.
 
     status  : ok / not_found
-    level   : BUILDING(가장 가까운 건물의 주소) / PARCEL(주변에 건물이 없어 점이 들어 있는 필지)
-    mgmt_no, bldg_mgmt_no, dist_m, retired : BUILDING일 때 주소 관리번호, 건물 관리번호, 건물 중심까지 거리(m),
-                                             그 주소가 폐지되었나
+    level   : BUILDING_INSIDE(점이 들어 있는 건물의 주소) / BUILDING_NEAREST(점이 어느 건물에도 들지 않아 가장 가까운 건물) /
+              PARCEL(주변에 건물이 없어 점이 들어 있는 필지)
+    mgmt_no, bldg_mgmt_no, dist_m, retired : BUILDING_*일 때 주소 관리번호, 건물 관리번호, 건물 경계까지 거리(m, 안이면 0.
+                                             도형이 없는 건물은 중심까지), 그 주소가 폐지되었나
     parcel  : PARCEL일 때 그 필지 (좌표는 비운다)
     """
     status: str
@@ -200,8 +205,8 @@ class ReverseResult:
     def to_dict(self) -> dict:
         """딕셔너리로 (응답 지문 비교 eval/snapshot.py·디버그용). 수준에 맞는 칸만 넣는다."""
         d = {"status": self.status, "mgmt_no": self.mgmt_no, "bldg_mgmt_no": self.bldg_mgmt_no, "dist_m": self.dist_m}
-        if self.level == "BUILDING":
-            d["retired"] = self.retired
+        if self.level in BUILDING_LEVELS:
+            d |= {"level": self.level, "retired": self.retired}
         elif self.level == "PARCEL":
             d |= {"level": "PARCEL", "parcel": self.parcel.to_dict(), "note": self.note}
         if self.reason:

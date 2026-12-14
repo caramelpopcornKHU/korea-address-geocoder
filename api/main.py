@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 
 from engine.detail import details
 from engine.geocoder import Geocoder
-from engine.model import GeocodeResult, ParcelInfo, ReverseResult
+from engine.model import BUILDING_LEVELS, GeocodeResult, ParcelInfo, ReverseResult
 from engine.reverse import MAX_DIST_M, ReverseGeocoder
 
 HOST, PORT = "127.0.0.1", 8000
@@ -47,10 +47,12 @@ NOTE = {
 
 REVERSE_NOTE = {
     "scope": SCOPE + ".",
-    "method": "입력 점에서 가장 가까운 건물 중심점(전국 건물)의 주소. 주소정보 기본도 기준",
-    "level": "BUILDING(가장 가까운 건물) / PARCEL(300m 안에 건물이 없을 때 점이 들어 있는 필지, 참고용)",
+    "method": "입력 점이 들어 있는 지상 건물(도로명주소 전자지도 건물 도형)의 주소, 어느 건물에도 들지 않으면 가장 가까운 건물. "
+              "주소정보 기본도 기준",
+    "level": "BUILDING_INSIDE(점이 들어 있는 건물) / BUILDING_NEAREST(점이 건물 밖이라 가장 가까운 건물) / "
+             f"PARCEL({MAX_DIST_M}m 안에 건물이 없을 때 점이 들어 있는 필지, 참고용)",
     "not_found": f"{MAX_DIST_M}m 안에 건물도 없고 점이 어느 필지에도 들지 않으면 답하지 않는다(바다·국외)",
-    "dist_m": "입력 점 ↔ 찾은 건물 중심 거리(m). 건물 외곽선이 아니라 중심 기준이다",
+    "dist_m": "입력 점 ↔ 찾은 건물 경계 거리(m). 건물 안이면 0. 도형이 없는 건물(약 0.3%)은 중심까지 거리",
 }
 
 
@@ -100,11 +102,11 @@ def reverse_response(lat: float, lon: float, r: ReverseResult) -> dict:
     out = {"query": {"lat": lat, "lon": lon}, "status": r.status}
     if r.reason:
         out["reason"] = r.reason
-    if r.level == "BUILDING":
+    if r.level in BUILDING_LEVELS:
         d = details([r.mgmt_no]).get(r.mgmt_no) or {}
         out["result"] = {k: d.get(k) for k in ("mgmt_no", "road_addr", "jibun_addr", "zip", "bldg_nm")}
         out["result"] |= {"dist_m": r.dist_m, "retired": r.retired}
-        out["level"] = "BUILDING"
+        out["level"] = r.level
     elif r.level == "PARCEL":
         out["level"] = "PARCEL"
         out["interpretation"] = r.note
