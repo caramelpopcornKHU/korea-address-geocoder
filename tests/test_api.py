@@ -159,3 +159,12 @@ def test_address_gives_entrance_and_region():
 
 def test_address_unknown_is_404():
     assert client.get("/address/0000000000000000000000000").status_code == 404
+
+
+def test_demo_page_is_served():
+    """택시 호출 데모 화면과 그 설정이 뜬다(키 값은 확인하지 않는다)."""
+    page = client.get("/app/")
+    assert page.status_code == 200 and "택시 호출 데모" in page.text
+    assert client.get("/app/app.js").status_code == 200
+    cfg = client.get("/app-config").json()
+    assert set(cfg) == {"vworld_key", "max_accuracy_m"}

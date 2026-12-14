@@ -3,15 +3,20 @@
 실행 (conda geo, 프로젝트 루트):  python -m api.main
 → http://127.0.0.1:8000/geocode?q=테헤란로 152
 → http://127.0.0.1:8000/reverse?lat=37.5&lon=127.03&accuracy_m=20
-→ http://127.0.0.1:8000/address/{관리번호}   /   문서: http://127.0.0.1:8000/docs
+→ http://127.0.0.1:8000/address/{관리번호}
+→ http://127.0.0.1:8000/app/   (택시 호출 데모 화면)   /   문서: http://127.0.0.1:8000/docs
 
 내비게이션용DB 이용 조건(좌표 표시·국외 반출 금지) 때문에 127.0.0.1에만 바인딩한다.
 0.0.0.0으로 바꾸거나 외부에 배포하지 않는다.
 엔진은 처음 쓸 때 참조표(행정동 대응표·시군구 이름·오타 보정용 이름 목록)를 읽어 둔다.
 주소DB를 갱신했으면 API를 다시 시작해야 반영된다.
 """
+import os
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from engine.detail import FRONT_M, details, label
 from engine.geocoder import Geocoder
@@ -167,6 +172,17 @@ def address_api(mgmt_no: str):
         raise HTTPException(404, "그런 관리번호의 주소가 없음")
     out = {k: v for k, v in d.items() if k != "short"} | {"label": d["short"]}
     return {"query": mgmt_no, "status": "ok", "result": out, "note": ADDRESS_NOTE}
+
+
+@app.get("/app-config")
+def app_config():
+    """데모 화면 설정. 브이월드 배경지도 키는 .env에서 읽어 넘긴다(코드·GitHub에 넣지 않으려고).
+    지도 타일 키는 원래 브라우저가 들고 타일을 부르는 방식이라 화면에서는 보인다. localhost 전용."""
+    return {"vworld_key": os.environ.get("VWORLD_API_KEY") or None, "max_accuracy_m": MAX_ACCURACY_M}
+
+
+# 택시 호출 데모 화면 (api/static). API 경로들 뒤에 붙인다.
+app.mount("/app", StaticFiles(directory=Path(__file__).parent / "static", html=True), name="app")
 
 
 if __name__ == "__main__":
