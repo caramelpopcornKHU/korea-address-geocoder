@@ -2,20 +2,21 @@
 
 실행 (conda geo, 프로젝트 루트):  python -m api.main
 → http://127.0.0.1:8000/geocode?q=테헤란로 152
-→ http://127.0.0.1:8000/reverse?lat=37.5&lon=127.03   /   문서: http://127.0.0.1:8000/docs
+→ http://127.0.0.1:8000/reverse?lat=37.5&lon=127.03&accuracy_m=20
+→ http://127.0.0.1:8000/address/{관리번호}   /   문서: http://127.0.0.1:8000/docs
 
 내비게이션용DB 이용 조건(좌표 표시·국외 반출 금지) 때문에 127.0.0.1에만 바인딩한다.
 0.0.0.0으로 바꾸거나 외부에 배포하지 않는다.
 엔진은 처음 쓸 때 참조표(행정동 대응표·시군구 이름·오타 보정용 이름 목록)를 읽어 둔다.
 주소DB를 갱신했으면 API를 다시 시작해야 반영된다.
 """
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse
 
-from engine.detail import details
+from engine.detail import FRONT_M, details, label
 from engine.geocoder import Geocoder
 from engine.model import BUILDING_LEVELS, GeocodeResult, ParcelInfo, ReverseResult
-from engine.reverse import MAX_DIST_M, ReverseGeocoder
+from engine.reverse import MAX_ACCURACY_M, MAX_DIST_M, ReverseGeocoder
 
 HOST, PORT = "127.0.0.1", 8000
 MAX_CANDIDATES = 10          # 응답에 담는 후보 수 (전체 수는 candidate_count)
@@ -53,6 +54,15 @@ REVERSE_NOTE = {
              f"PARCEL({MAX_DIST_M}m 안에 건물이 없을 때 점이 들어 있는 필지, 참고용)",
     "not_found": f"{MAX_DIST_M}m 안에 건물도 없고 점이 어느 필지에도 들지 않으면 답하지 않는다(바다·국외)",
     "dist_m": "입력 점 ↔ 찾은 건물 경계 거리(m). 건물 안이면 0. 도형이 없는 건물(약 0.3%)은 중심까지 거리",
+    "accuracy_m": f"입력 점의 정확도(m, 0~{MAX_ACCURACY_M}). 휴대폰·브라우저가 준 값(68% 반경)을 그대로 넣는다. "
+                  "엔진이 95% 반경(1.62배)으로 넓혀 본다. 0(기본)은 손으로 찍은 핀",
+    "status": "ok(하나로 답함) / ambiguous(accuracy_m 안에 주소가 여럿: suggestion이 추천 1순위, candidates는 후보) / not_found",
+    "label": f"화면에 띄울 이름표. 건물명 또는 '도로명 건물번호'. 점이 건물 밖이면 {FRONT_M}m까지 '앞', 그보다 멀면 '근처'",
+    "region": "법정동 코드(10자리)와 이름(대표 지번 기준), 행정동 이름(참고, 자주 바뀜)",
+}
+ADDRESS_NOTE = {
+    "scope": SCOPE + ". 관리번호(26자리)로 주소 하나의 상세를 준다(택시 승차 지점 등).",
+    "center": NOTE["center"], "entrance": NOTE["entrance"], "region": REVERSE_NOTE["region"],
 }
 
 
@@ -73,7 +83,7 @@ def geocode_response(q: str, r: GeocodeResult) -> dict:
     if r.note:
         out["interpretation"] = r.note
     if r.mgmt_no:
-        out["result"] = details([r.mgmt_no]).get(r.mgmt_no)
+        out["result"] = _public(details([r.mgmt_no]).get(r.mgmt_no))
     elif r.parcel:
         out["result"] = _parcel_json(r.parcel, with_center=True)
     elif r.lot_point:
@@ -97,20 +107,37 @@ def geocode_response(q: str, r: GeocodeResult) -> dict:
     return out
 
 
-def reverse_response(lat: float, lon: float, r: ReverseResult) -> dict:
-    """엔진의 답 → 응답 JSON. 역지오코딩은 주소가 답이라 찾은 건물·필지의 좌표는 돌려주지 않는다."""
-    out = {"query": {"lat": lat, "lon": lon}, "status": r.status}
+def _public(d: dict | None) -> dict | None:
+    """지오코딩 응답의 상세: 역지오코딩용 칸(이름표 바탕·지역)은 뺀다(지오코딩 응답은 그대로 둔다)."""
+    return None if d is None else {k: v for k, v in d.items() if k not in ("short", "region")}
+
+
+def _reverse_item(d: dict, level: str, dist_m: float) -> dict:
+    out = {k: d.get(k) for k in ("mgmt_no", "road_addr", "jibun_addr", "zip", "bldg_nm")}
+    return out | {"label": label(d, level, dist_m), "dist_m": dist_m}
+
+
+def reverse_response(lat: float, lon: float, r: ReverseResult, accuracy_m: float = 0) -> dict:
+    """엔진의 답 → 응답 JSON. 역지오코딩은 주소가 답이라 찾은 건물·필지의 좌표는 돌려주지 않는다.
+    ambiguous면 result 대신 suggestion(추천 1순위)과 candidates(후보, 가까운 순)를 준다."""
+    out = {"query": {"lat": lat, "lon": lon, "accuracy_m": accuracy_m}, "status": r.status}
     if r.reason:
         out["reason"] = r.reason
     if r.level in BUILDING_LEVELS:
-        d = details([r.mgmt_no]).get(r.mgmt_no) or {}
-        out["result"] = {k: d.get(k) for k in ("mgmt_no", "road_addr", "jibun_addr", "zip", "bldg_nm")}
-        out["result"] |= {"dist_m": r.dist_m, "retired": r.retired}
+        shown = [m for m, _ in r.candidates[:MAX_CANDIDATES]] or [r.mgmt_no]
+        d = details(shown)
+        top = d.get(r.mgmt_no) or {}
+        best = _reverse_item(top, r.level, r.dist_m) | {"retired": r.retired, "region": top.get("region")}
+        out["suggestion" if r.status == "ambiguous" else "result"] = best
         out["level"] = r.level
+        if r.status == "ambiguous":
+            out["candidates"] = [_reverse_item(d[m], "BUILDING_INSIDE" if dist == 0 else "BUILDING_NEAREST", dist)
+                                 for m, dist in r.candidates[:MAX_CANDIDATES] if m in d]
+            out["candidate_count"] = len(r.candidates)
     elif r.level == "PARCEL":
         out["level"] = "PARCEL"
         out["interpretation"] = r.note
-        out["result"] = _parcel_json(r.parcel, with_center=False)
+        out["result"] = _parcel_json(r.parcel, with_center=False) | {"label": f"{r.parcel.lot} 부근"}
     out["note"] = REVERSE_NOTE
     return out
 
@@ -127,8 +154,19 @@ def geocode_api(q: str = Query(..., min_length=1, max_length=200, description="�
 
 @app.get("/reverse")
 def reverse_api(lat: float = Query(..., ge=33, le=39, description="위도 (EPSG:4326)"),
-                lon: float = Query(..., ge=124, le=132, description="경도 (EPSG:4326)")):
-    return reverse_response(lat, lon, reverse_geocoder.reverse(lon, lat, 4326))
+                lon: float = Query(..., ge=124, le=132, description="경도 (EPSG:4326)"),
+                accuracy_m: float = Query(0, ge=0, le=MAX_ACCURACY_M, description="점의 불확실 반지름(m). 0이면 손으로 찍은 핀")):
+    return reverse_response(lat, lon, reverse_geocoder.reverse(lon, lat, 4326, accuracy_m), accuracy_m)
+
+
+@app.get("/address/{mgmt_no}")
+def address_api(mgmt_no: str):
+    """관리번호 → 주소 상세(대표점·출입구 좌표, 지역). 역지오코딩으로 고른 주소의 승차 지점을 받을 때 쓴다."""
+    d = details([mgmt_no]).get(mgmt_no)
+    if d is None:
+        raise HTTPException(404, "그런 관리번호의 주소가 없음")
+    out = {k: v for k, v in d.items() if k != "short"} | {"label": d["short"]}
+    return {"query": mgmt_no, "status": "ok", "result": out, "note": ADDRESS_NOTE}
 
 
 if __name__ == "__main__":

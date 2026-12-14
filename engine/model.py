@@ -185,12 +185,13 @@ BUILDING_LEVELS = ("BUILDING_INSIDE", "BUILDING_NEAREST")
 class ReverseResult:
     """좌표 → 주소 찾기의 답.
 
-    status  : ok / not_found
+    status  : ok / ambiguous(accuracy_m 안에 주소가 여럿: mgmt_no 등은 추천 1순위) / not_found
     level   : BUILDING_INSIDE(점이 들어 있는 건물의 주소) / BUILDING_NEAREST(점이 어느 건물에도 들지 않아 가장 가까운 건물) /
               PARCEL(주변에 건물이 없어 점이 들어 있는 필지)
     mgmt_no, bldg_mgmt_no, dist_m, retired : BUILDING_*일 때 주소 관리번호, 건물 관리번호, 건물 경계까지 거리(m, 안이면 0.
                                              도형이 없는 건물은 중심까지), 그 주소가 폐지되었나
     parcel  : PARCEL일 때 그 필지 (좌표는 비운다)
+    candidates : ambiguous일 때 후보 [(관리번호, 거리 m)] — 추천 1순위가 맨 앞, 나머지는 가까운 순
     """
     status: str
     level: str | None = None
@@ -201,6 +202,7 @@ class ReverseResult:
     parcel: ParcelInfo | None = None
     reason: str | None = None
     note: str | None = None
+    candidates: list[tuple[str, float]] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         """딕셔너리로 (응답 지문 비교 eval/snapshot.py·디버그용). 수준에 맞는 칸만 넣는다."""
@@ -211,4 +213,6 @@ class ReverseResult:
             d |= {"level": "PARCEL", "parcel": self.parcel.to_dict(), "note": self.note}
         if self.reason:
             d["reason"] = self.reason
+        if self.candidates:
+            d["candidates"] = self.candidates
         return d

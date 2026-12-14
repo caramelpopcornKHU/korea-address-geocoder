@@ -143,15 +143,41 @@ def score_reverse(split, cur):
         g[r["type"]]["parcel"] += res.level == "PARCEL"
         # 다른 건물로 답했는데 점이 그 건물 도형 안에 있었다 = 옮긴 점이 옆 건물 안에 떨어져 원래 건물을 맞힐 수 없는 입력
         g[r["type"]]["wrong_inside"] += verdict == "wrong" and res.level == "BUILDING_INSIDE"
+        # 같은 점을 '이만큼 불확실하다'(accuracy_m)고 알려 주고 다시 묻는다 — 휴대폰 현재 위치를 흉내 냄.
+        # 옮긴 거리 그대로(정확도 값이 맞을 때)와 그 절반(휴대폰이 정확도를 작게 알려 줄 때) 두 번.
+        shift = int(r["type"][2:-1])
+        for tag, acc in (("_acc", shift), ("_half", shift / 2)):
+            if not acc:
+                continue
+            ra = reverse.reverse(float(r["x"]), float(r["y"]), int(r["srid"]), accuracy_m=acc)
+            a = g[r["type"] + tag]
+            if ra.status == "ambiguous":
+                a["amb"] += 1
+                a["amb_hit"] += any(m in ok for m, _ in ra.candidates[:CANDIDATES_SHOWN])
+                a["amb_top"] += ra.mgmt_no in ok
+            else:
+                a[judge_reverse(ra, ok)] += 1
     return len(rows), g
+
+
+# 화면에 보여 줄 후보 수(택시 데모의 '이 중 어디인가요?'). 후보 안 정답은 이 안에서 센다.
+CANDIDATES_SHOWN = 5
 
 
 def print_reverse(n_points, g):
     print(f"\n역지오코딩 {n_points:,}점")
-    for k in sorted(g, key=lambda s: int(s[2:-1])):            # 유형 이름('D_0m'·'D_20m')의 거리 순
+    for k in sorted((k for k in g if k.endswith("m")), key=lambda s: int(s[2:-1])):   # 'D_0m'·'D_20m'의 거리 순
         c = g[k]; n = c["correct"] + c["wrong"] + c["no_answer"]
         print(f"  {k:<8}{n:>6}  같은 건물·지번 {c['correct']/n:.1%}  다른 건물 {c['wrong']/n:.1%}  무응답 {c['no_answer']/n:.1%}"
               f"  (다른 건물 중 점이 그 건물 안 {c['wrong_inside']}, 무응답 중 필지답 {c['parcel']}, 정답사라짐 제외 {c['gone']})")
+    for tag, title in (("_acc", "accuracy_m = 옮긴 거리"), ("_half", "accuracy_m = 옮긴 거리의 절반 (정확도를 작게 알려 줄 때)")):
+        print(f"\n  {title} (후보 안 정답은 앞 {CANDIDATES_SHOWN}개)")
+        for k in sorted((k for k in g if k.endswith(tag)), key=lambda s: int(s[2:s.index("m_")])):
+            c = g[k]; n = c["correct"] + c["wrong"] + c["no_answer"] + c["amb"]
+            amb = c["amb"] or 1
+            print(f"  {k[:-len(tag)]:<8}{n:>6}  ok 정답 {c['correct']/n:.1%}  ok 오답(확신하고 틀림) {c['wrong']/n:.1%}"
+                  f"  ambiguous {c['amb']/n:.1%} (후보 안 정답 {c['amb_hit']/amb:.1%}, 추천 1순위 정답 {c['amb_top']/amb:.1%})"
+                  f"  무응답 {c['no_answer']/n:.1%}")
 
 
 def main():

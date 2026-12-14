@@ -82,3 +82,44 @@ def test_sea_is_not_found():
     res = reverse(130.5, 37.0, 4326)          # 동해 한가운데: 건물도 필지도 없다
     assert res.status == "not_found"
     assert "건물도, 필지도 없음" in res.reason
+
+
+# ---------------------------------------------------------------- accuracy_m (점이 얼마나 불확실한가)
+# 점이 자기 건물 안이고(겹친 건물이 없는 곳은 앞 테스트가 본다), 10m 안에 다른 주소의 건물 경계가 있는 강남구 건물 중심
+SQL_CROWDED = """
+SELECT ST_X(b.center), ST_Y(b.center), b.mgmt_no
+FROM kr.building b JOIN kr.bldg_shape s USING (bldg_mgmt_no)
+WHERE b.is_rep AND b.mgmt_no LIKE '11680%' AND s.above_ground AND ST_Intersects(s.geom, b.center)
+  AND EXISTS (SELECT 1 FROM kr.bldg_shape o JOIN kr.building k USING (bldg_mgmt_no)
+              WHERE o.above_ground AND k.mgmt_no <> b.mgmt_no AND ST_DWithin(o.geom, b.center, 10))
+ORDER BY b.bldg_mgmt_no LIMIT 1"""
+
+
+def test_accuracy_zero_is_unchanged():
+    """accuracy_m=0(손으로 찍은 핀)은 예전 답과 똑같다."""
+    x, y, _ = _one(SQL_CROWDED)
+    assert reverse(x, y, 5179, accuracy_m=0).to_dict() == reverse(x, y, 5179).to_dict()
+
+
+def test_accuracy_crowded_point_is_ambiguous_with_suggestion_first():
+    """정확도 20m(68% 반경)인 점 주변에 주소가 여럿이면 ambiguous. 추천 1순위는 핀 답과 같고 후보 맨 앞에 온다."""
+    x, y, mgmt_no = _one(SQL_CROWDED)
+    res = reverse(x, y, 5179, accuracy_m=20)
+    ids = [m for m, _ in res.candidates]
+    assert res.status == "ambiguous" and res.mgmt_no == mgmt_no and res.level == "BUILDING_INSIDE"
+    assert ids[0] == mgmt_no and len(ids) == len(set(ids)) >= 2
+    assert all(d <= 20 * 1.62 for _, d in res.candidates)    # 95% 반경까지 본다
+
+
+def test_accuracy_lonely_point_stays_ok():
+    """95% 반경(정확도 10m × 1.62) 안에 다른 주소의 건물이 없으면 그대로 ok."""
+    x, y, mgmt_no = _one("""
+        SELECT ST_X(b.center), ST_Y(b.center), b.mgmt_no
+        FROM kr.building b JOIN kr.bldg_shape s USING (bldg_mgmt_no)
+        WHERE b.is_rep AND b.mgmt_no LIKE '11680%' AND s.above_ground AND ST_Intersects(s.geom, b.center)
+          AND NOT EXISTS (SELECT 1 FROM kr.building k WHERE k.mgmt_no <> b.mgmt_no AND ST_DWithin(k.center, b.center, 40))
+          AND NOT EXISTS (SELECT 1 FROM kr.bldg_shape o JOIN kr.building k USING (bldg_mgmt_no)
+                          WHERE k.mgmt_no <> b.mgmt_no AND ST_DWithin(o.geom, b.center, 25))
+        ORDER BY b.bldg_mgmt_no LIMIT 1""")
+    res = reverse(x, y, 5179, accuracy_m=10)
+    assert res.status == "ok" and res.mgmt_no == mgmt_no and not res.candidates

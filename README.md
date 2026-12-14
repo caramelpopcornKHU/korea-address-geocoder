@@ -57,7 +57,7 @@ GET /geocode?q=서울 강남구 테헤란로 152, 3층
 | `flags` | `TYPO` `UNDERGROUND` `ADMIN_DONG` `RANGE` `BRAND` `MISSING_RO` `OLD_REGION` `DETAIL_IGNORED` |
 | `reason_code` | 모호: `SAME_LOT` `MULTI_REGION` `SAME_REGION` / 못 찾음: `UNPARSED_TAIL` `NOT_IN_DB` `REGION_MISMATCH` `NO_MATCH` |
 
-`GET /reverse?lat=…&lon=…`(좌표 → 주소)도 있습니다. `/docs`에서 모든 응답 형식을 볼 수 있습니다.
+`GET /reverse?lat=…&lon=…&accuracy_m=…`(좌표 → 주소, 불확실하면 후보)와 `GET /address/{관리번호}`(주소 상세·출입구)도 있습니다. `/docs`에서 모든 응답 형식을 볼 수 있습니다.
 
 ## 직접 만들기
 

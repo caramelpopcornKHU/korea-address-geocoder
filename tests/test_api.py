@@ -124,3 +124,38 @@ def test_same_lot_gives_lot_point():
 def test_multi_region_has_no_point():
     b = client.get("/geocode", params={"q": "중앙로 1"}).json()
     assert b["status"] == "ambiguous" and b["reason_code"] == "MULTI_REGION" and not b.get("result")
+
+
+def test_reverse_accuracy_gives_suggestion_and_candidates():
+    """현재 위치처럼 불확실한 점: 추천 1순위(suggestion)와 후보(candidates)를 이름표와 함께 주고, 좌표는 주지 않는다."""
+    lon, lat = _lonlat("""
+        SELECT ST_X(ST_Transform(b.center, 4326)), ST_Y(ST_Transform(b.center, 4326))
+        FROM kr.building b JOIN kr.bldg_shape s USING (bldg_mgmt_no)
+        WHERE b.is_rep AND b.mgmt_no LIKE '11680%%' AND s.above_ground AND ST_Intersects(s.geom, b.center)
+          AND EXISTS (SELECT 1 FROM kr.bldg_shape o JOIN kr.building k USING (bldg_mgmt_no)
+                      WHERE o.above_ground AND k.mgmt_no <> b.mgmt_no AND ST_DWithin(o.geom, b.center, 10))
+        ORDER BY b.bldg_mgmt_no LIMIT 1""")
+    body = client.get("/reverse", params={"lat": lat, "lon": lon, "accuracy_m": 20}).json()
+    assert body["status"] == "ambiguous" and "result" not in body
+    sug, cands = body["suggestion"], body["candidates"]
+    assert sug["label"] and len(sug["region"]["bjd_cd"]) == 10 and sug["region"]["sgg"] == "강남구"
+    assert cands[0]["mgmt_no"] == sug["mgmt_no"] and body["candidate_count"] >= 2
+    no_coords = all("center" not in c and "entrance" not in c and c["label"] for c in [sug, *cands])
+    assert no_coords
+
+
+def test_reverse_accuracy_out_of_range_rejected():
+    assert client.get("/reverse", params={"lat": 37.5, "lon": 127.03, "accuracy_m": 500}).status_code == 422
+
+
+def test_address_gives_entrance_and_region():
+    (mgmt_no,) = _lonlat("""SELECT mgmt_no FROM kr.addr WHERE entr IS NOT NULL AND retired_on IS NULL
+                            AND mgmt_no LIKE '11680%%' ORDER BY mgmt_no LIMIT 1""")
+    body = client.get(f"/address/{mgmt_no}").json()
+    res = body["result"]
+    has = res["mgmt_no"] == mgmt_no and res["entrance"] is not None and res["label"] and res["region"]["bjd_cd"]
+    assert has
+
+
+def test_address_unknown_is_404():
+    assert client.get("/address/0000000000000000000000000").status_code == 404
