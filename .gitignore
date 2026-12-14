@@ -10,3 +10,7 @@ eval/results/
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# 데모 화면(web/) 의존성
+node_modules/
+*.tsbuildinfo

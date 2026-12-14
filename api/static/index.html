@@ -1,46 +1,13 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>택시 호출 데모 (localhost)</title>
-<!-- Leaflet 1.9.4 (BSD-2). 해시는 leafletjs.com/install.html에 적힌 값 -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
-      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>택시 호출 데모 (localhost)</title>
+  <script type="module" crossorigin src="/app/assets/index-YyaCAxsh.js"></script>
+  <link rel="stylesheet" crossorigin href="/app/assets/index-DRc8uzBC.css">
 </head>
 <body>
-<header id="top">
-  <div id="steps">
-    <span data-step="origin" class="on">1 출발지</span>
-    <span data-step="dest">2 도착지</span>
-    <span data-step="summary">3 호출</span>
-  </div>
-  <form id="search" autocomplete="off">
-    <input id="q" type="search" placeholder="출발지 주소·건물명 검색" aria-label="주소 검색">
-    <button type="submit">검색</button>
-  </form>
-</header>
-
-<div id="map" aria-label="지도"></div>
-<div id="pin" aria-hidden="true"></div>
-<button id="locate" type="button" title="현재 위치">현재 위치</button>
-
-<section id="sheet" aria-live="polite">
-  <div id="card"><p class="muted">지도를 움직여 출발지를 고르세요.</p></div>
-  <details id="fake">
-    <summary>개발용: 가짜 위치</summary>
-    <form id="fakeform">
-      <label>위도 <input name="lat" inputmode="decimal" required></label>
-      <label>경도 <input name="lon" inputmode="decimal" required></label>
-      <label>정확도(m) <input name="acc" inputmode="decimal" value="20" required></label>
-      <button type="submit">이 위치로</button>
-    </form>
-  </details>
-</section>
-
-<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
-        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="app.js"></script>
+  <div id="root"></div>
 </body>
 </html>

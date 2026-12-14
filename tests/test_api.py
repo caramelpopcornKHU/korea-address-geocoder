@@ -165,6 +165,9 @@ def test_demo_page_is_served():
     """택시 호출 데모 화면과 그 설정이 뜬다(키 값은 확인하지 않는다)."""
     page = client.get("/app/")
     assert page.status_code == 200 and "택시 호출 데모" in page.text
-    assert client.get("/app/app.js").status_code == 200
+    # React 빌드 결과(web/ → npm run build → api/static/assets)가 들어 있어야 화면이 뜬다
+    import re
+    js = re.search(r'src="/app/(assets/[^"]+\.js)"', page.text)
+    assert js and client.get(f"/app/{js.group(1)}").status_code == 200
     cfg = client.get("/app-config").json()
     assert set(cfg) == {"vworld_key", "max_accuracy_m"}
