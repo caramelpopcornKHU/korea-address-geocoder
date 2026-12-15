@@ -1,14 +1,16 @@
 # 처음부터 따라 하기: 자료 받기 → DB 구축 → 지오코딩 서버
 
 이 문서대로 빈 PC에서 시작하면 전국 지오코더(주소 → 좌표)와 역지오코더(좌표 → 주소)가 내 PC(127.0.0.1)에서 돈다.
+5장까지 하면 이 엔진을 쓰는 택시 호출 시연 화면(강남구, 자율주행차 12대)도 뜬다.
 각 단계 끝에 **기대 건수**가 있다. 숫자가 다르면 다음 단계로 넘어가지 말고 원인부터 본다.
 
-> 기준 시점: 주소DB 2026-11 전체분 + 일변동 2026-12-01~08, 내비게이션용DB 2026-11 전체분, 연속지적도 2026-12-08.
+> 기준 시점: 주소DB 2026-11 전체분 + 일변동 2026-12-01~08, 내비게이션용DB 2026-11 전체분, 연속지적도 2026-12-08,
+> 도로명주소 전자지도 2026-11(파일 날짜 2026-12-01).
 > 다른 달 자료를 받으면 기대 건수와 SQL 안의 폴더·파일 이름(`202611` 등)이 달라진다.
 
 ## 이 서버를 공개 서비스로 운영할 수 없는 이유
 
-내비게이션용DB 이용 조건(신청할 때 동의한다):
+내비게이션용DB 이용 조건(신청할 때 동의한다, 도로명주소 전자지도도 같다):
 - 비공개·공개제한 시설을 추가하거나, 인터넷·내비게이션·모바일 등으로 **좌표를 표시할 수 없다.**
 - **국외로 반출할 수 없다.** → 좌표가 든 파일·DB·덤프는 내 PC에만 둔다. 해외 클라우드·GitHub·노션에 올리지 않는다.
 - 주소정보 기본도로 만든 자료라 측량성과와 관련이 없다.
@@ -26,6 +28,7 @@
 | QGIS | 3.40.4 (연속지적도 적재에 안에 든 ogr2ogr을 쓴다. 다른 경로면 `.env`의 `QGIS_O4W`) |
 | Python | 3.12 |
 | 압축 도구 | 7-Zip (내비게이션용DB가 .7z) |
+| Node.js | 26 (npm 11). 5장 택시 시연 화면을 빌드할 때만 |
 
 아래를 하나씩 붙여넣는다.
 저장소는 **통째로** 받는다. 폴더 일부만 복사하면 `scripts`·`engine`을 못 찾아 `No module named ...` 오류가 난다.
@@ -47,7 +50,8 @@ pip install -r requirements.txt
 ```powershell
 copy .env.example .env
 ```
-`.env`를 열어 `GEO_DB_PASSWORD`에 비밀번호를 적는다. 나머지 키는 외부 API와 비교할 때만 필요하다.
+`.env`를 열어 `GEO_DB_PASSWORD`에 비밀번호를 적는다. 나머지 키는 외부 API와 비교할 때와 5장 택시 시연 화면에서만 필요하다
+(`VWORLD_API_KEY` 배경지도, `KAKAO_REST_API_KEY` 길찾기).
 **`.env`는 절대 GitHub·블로그에 올리지 않는다** (.gitignore에 들어 있다).
 
 ---
@@ -84,13 +88,20 @@ copy .env.example .env
 
 ![브이월드 연속지적도 다운로드](img/vworld_cadastral_download_20261211.webp)
 
-### 1-6. 받은 파일 정리
+### 1-6. 도로명주소 전자지도 (2026년 11월)
+역지오코딩의 건물 도형(3-11)과 5장 택시 시연(강남구 경계·도로)에 쓴다.
+주소기반산업지원서비스 → 주소정보 다운로드 → 데이터 종류 **제공하는 주소 (도형, 좌표)** → **도로명주소 전자지도** → 시·도별 zip 16개.
+내비게이션용DB처럼 **신청 → 승인 후** 받는다(이용 조건 같음). 함께 받는 `도로명주소전자지도활용가이드.pdf`에 열 설명이 있다.
+메뉴 이름은 다시 구축하면서 확인해 고친다.
+
+### 1-7. 받은 파일 정리
 | 자료 | 어디서 | 파일 | 둘 곳 |
 |---|---|---|---|
 | 주소DB 전체분 2026-11 | 주소기반산업지원서비스(business.juso.go.kr) → 주소정보 자료제공 → 주소DB, 바로 다운로드 | `202611ALLMTCHG00.zip` | `data/raw/juso_full_202611/` |
 | 주소DB 일변동분 12-01~08 | 같은 곳, 일변동 자료를 날짜별로 | `20261201_dailymatchingdata.zip` … `20261208_…` | `data/raw/juso_daily_20261201/` … |
 | 내비게이션용DB 전체분 2026-11 | 같은 곳 → 내비게이션용DB **[월전체] 장바구니 → 신청 → 승인 후** 다운로드 | `202611_내비게이션용DB_전체분.7z` | `data/raw/navi_202611/` |
 | 연속지적도 | 브이월드(vworld.kr) → 공간정보 다운로드 → **연속지적도형정보**, 시·도별 '전체데이터' 16개 | `AL_D002_11_20261208.zip` … | `data/raw/cadastral/` (풀지 않는다) |
+| 도로명주소 전자지도 2026-11 | 주소기반산업지원서비스 → 도로명주소 전자지도, **신청 → 승인 후** 시·도별 16개 | `서울특별시.zip` … `제주특별자치도.zip` | `data/raw/elmap_202611/` (풀지 않는다) |
 
 연속지적도는 측량 효력이 없는 참고용 도면이다. 응답에는 '필지 수준(참고용)'으로만 쓴다.
 
@@ -106,6 +117,7 @@ copy .env.example .env
 | `data/raw/juso_daily_2026120X/2026120X_dailymatchingdata.zip` | `data/raw/juso_daily_2026120X/extracted/` | `AlterD.JUSUMT.(하루 뒤 날짜).MATCHING_*.TXT` 4개 (**파일 이름 날짜가 zip보다 하루 뒤**) |
 | `data/raw/navi_202611/202611_내비게이션용DB_전체분.7z` | `data/raw/navi_202611/extracted/` | `match_build_<시도>.txt` 16개 (함께 나오는 `match_jibun_*`, `match_rs_entrc.txt`는 그대로 두어도 되지만 쓰지 않는다) |
 | `data/raw/cadastral/AL_D002_*.zip` | 풀지 않는다 | 적재 스크립트가 zip 안의 SHP를 바로 읽는다 |
+| `data/raw/elmap_202611/<시도>.zip` | 풀지 않는다 | 적재 스크립트가 zip 안의 SHP를 바로 읽는다 |
 
 모든 텍스트 원본은 **CP949, 구분자 `|`, 머리글 없음**이다.
 
@@ -117,6 +129,7 @@ data/raw/
   juso_daily_20261201/extracted/AlterD.JUSUMT.20261202.MATCHING_*.TXT   (… 20261208까지)
   navi_202611/extracted/match_build_*.txt
   cadastral/AL_D002_*_20261208.zip
+  elmap_202611/서울특별시.zip … (16개)
 ```
 
 ---
@@ -135,7 +148,7 @@ SQL 파일들을 컨테이너 안으로 복사한다. **빠뜨리면 3장에서 
 ```powershell
 docker cp db geo-postgis:/tmp/
 ```
-복사됐는지 확인한다. SQL 파일 7개가 보이면 된다.
+복사됐는지 확인한다. SQL 파일 11개(`01_raw.sql` … `10_kr_zone_road.sql`, `check_elmap.sql`)가 보이면 된다.
 ```powershell
 docker exec geo-postgis ls /tmp/db
 ```
@@ -226,6 +239,45 @@ docker exec geo-postgis psql -U geo -d geo -c "SELECT (SELECT count(*) FROM kr.r
 |---|---|---|---|---|---|---|---|
 | 372491 | 6429057 | 8203048 | 10718364 | 722627 | 1376 | 39900730 | 18821 |
 
+### 3-11. 전자지도 건물 도형·출입구 원본 적재 (QGIS의 ogr2ogr)
+시·도마다 건물·출입구 한 줄씩 찍힌다.
+```powershell
+python -m scripts.load_elmap --overwrite all
+```
+기대 (합계 줄): `raw.elmap_buld 합계 기대 10,684,251건`, `raw.elmap_entrc 합계 기대 6,416,196건`.
+서울(`11`)로 먼저 시험해 볼 수 있다: 건물 590,795 / 출입구 523,103.
+
+적재 검증(집계만 찍는다. 전국은 `'%'`):
+```powershell
+docker exec geo-postgis psql -U geo -d geo -v ON_ERROR_STOP=1 -v sido="'%'" -f /tmp/db/check_elmap.sql
+```
+
+### 3-12. 엔진용 건물 도형 테이블
+```powershell
+docker exec geo-postgis psql -U geo -d geo -v ON_ERROR_STOP=1 -f /tmp/db/08_kr_bldg_shape.sql
+```
+기대: 건물_10684251 = 10684251, 도형오류_0 = 0, 빈도형_0 = 0. 지하공중·kr에없음은 숫자만 기록한다.
+
+### 3-13. 택시 시연용: 서울 경계·도로구간 원본 (서울만, 몇 초)
+```powershell
+python -m scripts.load_elmap --layers sig emd manage --overwrite 11
+```
+기대: `raw.elmap_sig 25건`, `raw.elmap_emd 467건`, `raw.elmap_manage 66,651건`.
+
+### 3-14. 택시 시연용: 강남구 서비스 지역과 도로 위 대기 지점
+```powershell
+docker exec geo-postgis psql -U geo -d geo -v ON_ERROR_STOP=1 -f /tmp/db/09_kr_zone.sql
+```
+```powershell
+docker exec geo-postgis psql -U geo -d geo -v ON_ERROR_STOP=1 -f /tmp/db/10_kr_zone_road.sql
+```
+확인:
+```powershell
+docker exec geo-postgis psql -U geo -d geo -c "SELECT (SELECT count(*) FROM kr.zone) AS 서비스지역, (SELECT count(*) FROM kr.zone_emd) AS 동, (SELECT count(*) FROM kr.zone_road) AS 도로, (SELECT count(*) FROM kr.zone_spot) AS 대기지점"
+```
+기대: 서비스지역 1, 동 14, 도로 1813, 대기지점 8387.
+도로구간 코드(`ROA_CLS_SE` 1 고속도로 / 2 대로 / 3 로 / 4 길)는 활용가이드의 도로구간 스키마를 따른다.
+
 
 ---
 
@@ -239,7 +291,7 @@ conda activate geo
 ```powershell
 python -m pytest -q
 ```
-기대: 마지막 줄 `189 passed`.
+기대: 마지막 줄 `201 passed`.
 
 API 서버 켜기 (켜 둔 채로 다음을 본다. 끌 때는 Ctrl+C):
 ```powershell
@@ -258,6 +310,36 @@ python -m api.main
 - 답을 못 하면 `reason_code`: SAME_LOT, MULTI_REGION, NOT_IN_DB 등
 
 엔진 구조와 찾는 순서는 [engine.md](engine.md)에 있다.
+
+---
+
+## 5. 택시 호출 시연 화면 (선택)
+
+이 엔진을 실제 서비스처럼 써 보는 화면이다. 강남구 안에서 출발·도착을 핀으로 고르면(역지오코딩) 자율주행차 12대 중 가까운 3대에서
+카카오 길찾기로 가장 빨리 오는 차가 배정된다. 왼쪽 조작판(승객 추가·빨리감기) | 가운데 관제 | 오른쪽 이용자 화면.
+
+필요한 것: 3-13·3-14 적재, `.env`의 `VWORLD_API_KEY`(브이월드 배경지도), `KAKAO_REST_API_KEY`(카카오모빌리티 길찾기), Node.js.
+
+화면 빌드(처음 한 번, 화면 코드를 고칠 때마다):
+```powershell
+cd web
+```
+```powershell
+npm install
+```
+```powershell
+npm run build
+```
+```powershell
+cd ..
+```
+빌드 결과는 `api/static`에 들어가고, FastAPI가 `/app`으로 함께 띄운다. API 서버를 켠 뒤(4장) 브라우저에서 연다:
+- `http://127.0.0.1:8000/app/`
+
+화면 코드를 고치면서 볼 때는 API 서버를 켠 채로 다른 창에서 `cd web` → `npm run dev` → `http://127.0.0.1:5173/app/`
+(API 요청은 8000으로 넘긴다).
+
+이 화면도 127.0.0.1에서만 연다. 경로·시간·요금은 카카오모빌리티 길찾기 결과이고, 차·손님은 화면 안의 시뮬레이션이다.
 
 ---
 
