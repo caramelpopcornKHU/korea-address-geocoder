@@ -14,3 +14,6 @@ __pycache__/
 # 데모 화면(web/) 의존성
 node_modules/
 *.tsbuildinfo
+
+# 이 PC의 실행 경로가 들어 있는 브라우저 미리보기 설정
+.claude/launch.json
