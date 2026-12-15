@@ -11,7 +11,7 @@ export default defineConfig({
   server: {
     host: "127.0.0.1",
     port: 5173,
-    proxy: Object.fromEntries(["/reverse", "/geocode", "/address", "/app-config"].map((p) => [p, API])),
+    proxy: Object.fromEntries(["/reverse", "/geocode", "/address", "/app-config", "/route", "/zone"].map((p) => [p, API])),
   },
   build: { outDir: "../api/static", emptyOutDir: true },
 });
