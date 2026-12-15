@@ -181,6 +181,15 @@ def app_config():
     return {"vworld_key": os.environ.get("VWORLD_API_KEY") or None, "max_accuracy_m": MAX_ACCURACY_M}
 
 
+@app.get("/route")
+def route_api(from_lat: float = Query(..., ge=33, le=39), from_lon: float = Query(..., ge=124, le=132),
+              to_lat: float = Query(..., ge=33, le=39), to_lon: float = Query(..., ge=124, le=132)):
+    """데모 화면용 자동차 경로(카카오모빌리티 길찾기를 서버가 대신 부름). 우리 엔진의 답이 아니다.
+    status: ok(경로 선·거리·시간·택시 요금·회전 안내) / not_found(카카오가 경로 없음, 예: 너무 가까움) / unavailable(키 없음·연결 실패)"""
+    from api.route import route
+    return route(from_lat, from_lon, to_lat, to_lon)
+
+
 # 택시 호출 데모 화면 (api/static). API 경로들 뒤에 붙인다.
 app.mount("/app", StaticFiles(directory=Path(__file__).parent / "static", html=True), name="app")
 

@@ -5,12 +5,15 @@ import { SearchBox } from "./components/SearchBox";
 import { Sheet } from "./components/Sheet";
 import { initial, reducer } from "./state";
 import { useReverse } from "./useReverse";
+import { nextSpeed, type Progress, type Speed } from "./ride";
 
 export default function App() {
   const [state, dispatch] = useReducer(reducer, initial);
   const [vworldKey, setKey] = useState<string | null | undefined>(undefined);
   const [searchOpen, setSearchOpen] = useState(false);
   const [locNote, setLocNote] = useState<string | null>(null);
+  const [progress, setProgress] = useState<Progress>({ f: 0, secLeft: 0 });
+  const [speed, setSpeed] = useState<Speed>(1);
   const choosing = state.step === "origin" || state.step === "dest";
   const rev = useReverse(state.center, state.accuracy, choosing, state.moving);
 
@@ -39,13 +42,13 @@ export default function App() {
           <SearchBox key={state.step} placeholder={state.step === "dest" ? "도착지 검색 (주소·건물명)" : "출발지 검색 (주소·건물명)"}
                      onPick={(to) => dispatch({ type: "fly", to })} onOpenChange={setSearchOpen} />
         ) : (
-          <div className="title">택시 호출 데모 <span className="muted small">localhost · 주소 찾기 시연</span></div>
+          <div className="title"><span className="brand">택시 부르기</span><span className="muted small">주소 찾기 시연</span></div>
         )}
       </header>
-      {vworldKey !== undefined && <MapView state={state} dispatch={dispatch} vworldKey={vworldKey} />}
+      {vworldKey !== undefined && <MapView state={state} dispatch={dispatch} vworldKey={vworldKey} onProgress={setProgress} speed={speed} />}
       <div className={`sheet-wrap ${searchOpen ? "dim" : ""}`} aria-live="polite">
         {locNote && <p className="note sheet-note">{locNote}</p>}
-        <Sheet state={state} rev={rev} dispatch={dispatch} onLocate={locate} />
+        <Sheet state={state} rev={rev} dispatch={dispatch} onLocate={locate} progress={progress} speed={speed} onSpeed={() => setSpeed(nextSpeed)} />
       </div>
     </div>
   );

@@ -171,3 +171,21 @@ def test_demo_page_is_served():
     assert js and client.get(f"/app/{js.group(1)}").status_code == 200
     cfg = client.get("/app-config").json()
     assert set(cfg) == {"vworld_key", "max_accuracy_m"}
+
+
+def test_route_parses_kakao_shape_without_network(monkeypatch):
+    """/route: 카카오 응답 모양을 화면용으로 줄인다(네트워크 없이, 가짜 응답으로)."""
+    from api import route as r
+    body = {"routes": [{"result_code": 0, "summary": {"distance": 300, "duration": 60, "fare": {"taxi": 4800, "toll": 0}},
+            "sections": [{"roads": [{"vertexes": [127.0, 37.0, 127.001, 37.0]}, {"vertexes": [127.001, 37.0, 127.001, 37.001]}],
+                          "guides": [{"type": 100, "guidance": "출발지", "distance": 0},
+                                     {"type": 2, "guidance": "우회전", "name": "", "distance": 90},
+                                     {"type": 101, "guidance": "목적지", "distance": 110}]}]}]}
+    out = r.parse(body)
+    assert out["status"] == "ok" and out["distance_m"] == 300 and out["taxi_fare"] == 4800
+    assert out["path"] == [[37.0, 127.0], [37.0, 127.001], [37.001, 127.001]]      # 이음매 점은 한 번만
+    assert [g["text"] for g in out["guides"]] == ["우회전"]
+    assert r.parse({"routes": [{"result_code": 104, "result_msg": "출발지와 도착지가 5 m 이내"}]})["status"] == "not_found"
+    monkeypatch.delenv("KAKAO_REST_API_KEY", raising=False)
+    assert client.get("/route", params={"from_lat": 37.5, "from_lon": 127.0, "to_lat": 37.51, "to_lon": 127.01}).json()["status"] == "unavailable"
+    assert client.get("/route", params={"from_lat": 10, "from_lon": 127.0, "to_lat": 37.51, "to_lon": 127.01}).status_code == 422

@@ -1,7 +1,12 @@
-// 화면 상태 하나(useReducer). 흐름: 출발지 핀 → 승차 지점 → 도착지 핀 → 요약 → 호출(흉내)
-import type { LatLon } from "./api";
+// 화면 상태 하나(useReducer).
+// 흐름: 출발지 핀 → 승차 지점 → 도착지 핀 → 확인 → 차가 옴 → 탑승 → 주행 → 도착 → 하차
+import type { LatLon, Route } from "./api";
 
-export type Step = "origin" | "pickup" | "dest" | "summary" | "called";
+export type Step =
+  | "origin" | "pickup" | "dest" | "summary"            // 고르기
+  | "dispatch" | "boarding" | "riding" | "arrived" | "done";  // 타기(흉내)
+
+export type RideKind = "robo" | "driver";   // 자율주행 / 기사님
 
 export type Place = {
   mgmtNo: string | null;      // 주소 관리번호(필지·바다면 없음)
@@ -27,13 +32,19 @@ export type State = {
   flyTo: FlyTo | null;
   origin: Origin | null;
   dest: Place | null;
+  rideKind: RideKind;
+  carFrom: LatLon | null;     // 호출 때 차가 출발한 곳(지도에만 그린다)
+  approach: Route | null;     // 차 → 승차 지점 경로(카카오, 없으면 'ㄱ'자 흉내)
+  ride: Route | null;         // 승차 지점 → 하차 지점 경로
+  rideFor: string | null;     // ride 경로가 어떤 승차·하차 쌍의 것인지
 };
 
 export const START: LatLon = { lat: 37.5665, lon: 126.978 };   // 서울시청 부근(공개된 일반 위치)
 
 export const initial: State = {
   step: "origin", center: START, moving: false, accuracy: 0, located: null,
-  programmatic: false, flyTo: null, origin: null, dest: null,
+  programmatic: false, flyTo: null, origin: null, dest: null, rideKind: "robo", carFrom: null,
+  approach: null, ride: null, rideFor: null,
 };
 
 export type Action =
@@ -45,7 +56,13 @@ export type Action =
   | { type: "toDest" }
   | { type: "setDest"; place: Place }
   | { type: "edit"; which: "origin" | "dest" }
-  | { type: "call" }
+  | { type: "setRideKind"; kind: RideKind }
+  | { type: "setRide"; route: Route; key: string }
+  | { type: "call"; carFrom: LatLon; approach: Route }
+  | { type: "carArrived" }
+  | { type: "board" }
+  | { type: "rideEnded" }
+  | { type: "getOff" }
   | { type: "reset" };
 
 let nonce = 0;
@@ -70,7 +87,7 @@ export function reducer(s: State, a: Action): State {
     case "setPickup":
       return s.origin ? { ...s, origin: { ...s.origin, pickup: a.pickup } } : s;
     case "toDest":
-      // 요약에서 출발지만 고친 경우엔 도착지를 다시 고르지 않고 요약으로 돌아간다
+      // 확인 화면에서 출발지만 고친 경우엔 도착지를 다시 고르지 않고 확인 화면으로 돌아간다
       return { ...s, step: s.dest ? "summary" : "dest" };
     case "setDest":
       return { ...s, step: "summary", dest: a.place, accuracy: 0, located: null };
@@ -79,12 +96,32 @@ export function reducer(s: State, a: Action): State {
       const next = { ...s, step: a.which as Step, accuracy: 0, located: null };
       return p ? reducer(next, { type: "fly", to: p }) : next;
     }
+    case "setRideKind":
+      return { ...s, rideKind: a.kind };
+    case "setRide":
+      return { ...s, ride: a.route, rideFor: a.key };
     case "call":
-      return { ...s, step: "called" };
-    case "reset":
-      return { ...initial, center: s.center };
+      return { ...s, step: "dispatch", carFrom: a.carFrom, approach: a.approach };
+    case "carArrived":
+      return s.step === "dispatch" ? { ...s, step: "boarding" } : s;
+    case "board":
+      return { ...s, step: "riding" };
+    case "rideEnded":
+      return s.step === "riding" ? { ...s, step: "arrived" } : s;
+    case "getOff":
+      return { ...s, step: "done" };
+    case "reset": {
+      // 내린 곳에서 다시 시작. 주행 중 카메라가 움직였으니 지도도 그 자리로 옮긴다.
+      const here = s.dest?.pin ?? s.center;
+      return reducer({ ...initial, center: here, rideKind: s.rideKind }, { type: "fly", to: here });
+    }
   }
 }
 
 // 승차 지점: 출입구를 고르면 출입구, 아니면 핀 자리
 export const pickupPoint = (o: Origin): LatLon => (o.pickup === "entrance" && o.entrance ? o.entrance : o.pin);
+
+// 경로 선: 카카오 경로가 있으면 그것, 없으면 'ㄱ'자 흉내
+export const rideKey = (o: Origin, d: Place) => { const p = pickupPoint(o); return [p.lat, p.lon, d.pin.lat, d.pin.lon].map((v) => v.toFixed(6)).join(","); };
+export const routePath = (r: Route | null, a: LatLon, b: LatLon, fallback: (a: LatLon, b: LatLon) => LatLon[]): LatLon[] =>
+  r?.status === "ok" && r.path && r.path.length > 1 ? r.path.map(([lat, lon]) => ({ lat, lon })) : fallback(a, b);

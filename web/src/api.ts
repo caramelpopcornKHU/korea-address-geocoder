@@ -38,6 +38,16 @@ export type GeocodeBody = {
   reason?: string;
 };
 
+export type Route = {
+  status: "ok" | "not_found" | "unavailable";
+  reason?: string;
+  distance_m?: number;
+  duration_s?: number;
+  taxi_fare?: number;
+  path?: [number, number][];      // [위도, 경도]
+  guides?: { text: string; name: string; distance_m: number }[];
+};
+
 async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
   const r = await fetch(url, { signal });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -52,6 +62,9 @@ export const api = {
     return get<ReverseBody>(`/reverse?${q}`, signal);
   },
   address: (mgmtNo: string) => get<{ result: AddressDetail }>(`/address/${encodeURIComponent(mgmtNo)}`).then((b) => b.result),
+  route: (a: LatLon, b: LatLon) =>
+    get<Route>(`/route?${new URLSearchParams({ from_lat: a.lat.toFixed(6), from_lon: a.lon.toFixed(6), to_lat: b.lat.toFixed(6), to_lon: b.lon.toFixed(6) })}`)
+      .catch((): Route => ({ status: "unavailable", reason: "서버 연결 실패" })),
   geocode: (q: string) => get<GeocodeBody>(`/geocode?${new URLSearchParams({ q })}`),
 };
 
