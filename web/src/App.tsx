@@ -9,6 +9,7 @@ import { nextSpeed, type Progress, type Speed } from "./ride";
 import type { Zone } from "./geo";
 import { useFleet } from "./useFleet";
 import { Console } from "./components/Console";
+import { ControlMap } from "./components/ControlMap";
 
 export default function App() {
   const [state, dispatch] = useReducer(reducer, initial);
@@ -54,6 +55,7 @@ export default function App() {
   return (
     <div className="stage">
     <Console fleet={fleet} zone={zone} speed={speed} onSpeed={() => setSpeed(nextSpeed)} />
+    {vworldKey !== undefined && <ControlMap state={state} zone={zone} fleet={fleet} progress={progress} vworldKey={vworldKey} />}
     <div className={`app step-${state.step}`}>
       <header className="top">
         {choosing ? (
@@ -63,7 +65,7 @@ export default function App() {
           <div className="title"><span className="brand">택시 부르기</span><span className="muted small">주소 찾기 시연</span></div>
         )}
       </header>
-      {vworldKey !== undefined && <MapView state={state} dispatch={dispatch} vworldKey={vworldKey} onProgress={setProgress} speed={speed} zone={zone} fleet={fleet} />}
+      {vworldKey !== undefined && <MapView state={state} dispatch={dispatch} vworldKey={vworldKey} onProgress={setProgress} speed={speed} zone={zone} />}
       <div className={`sheet-wrap ${searchOpen ? "dim" : ""}`} aria-live="polite">
         {locNote && <p className="note sheet-note">{locNote}</p>}
         <Sheet state={state} rev={rev} dispatch={dispatch} onLocate={locate} progress={progress} zone={zone} fleet={fleet} />

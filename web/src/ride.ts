@@ -8,7 +8,7 @@ export const SIM_MPS = 50;                 // 1배속: 초당 50m(실제 도심 
 export const SPEEDS = [1, 2, 4, 8] as const;
 export type Speed = (typeof SPEEDS)[number];
 export const nextSpeed = (s: Speed): Speed => SPEEDS[(SPEEDS.indexOf(s) + 1) % SPEEDS.length];
-export type Progress = { f: number; secLeft: number };
+export type Progress = { f: number; secLeft: number; at?: { lat: number; lon: number }; heading?: number };   // at: 내 차 위치(관제 화면용)
 export const CITY_KMH = 20;        // '실제로는 몇 분' 계산에 쓰는 도심 평균 속도(가정)
 
 export const elbow = (a: LatLon, b: LatLon): LatLon[] => [a, { lat: a.lat, lon: b.lon }, b];

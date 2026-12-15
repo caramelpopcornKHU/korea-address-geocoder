@@ -2,19 +2,19 @@
 // 경로 선(카카오 길찾기, 없으면 'ㄱ'자 흉내), 그 선을 따라 움직이는 차
 import { memo, useEffect, useMemo, useRef } from "react";
 import L from "leaflet";
-import { Circle, CircleMarker, MapContainer, Marker, Polygon, Polyline, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { Circle, MapContainer, Marker, Polygon, Polyline, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import type { LatLon } from "../api";
 import { along, elbow, pathLength, SIM_MPS, type Progress } from "../ride";
 import { pickupPoint, routePath, type Action, type RideKind, type State } from "../state";
 import { rings, type Zone } from "../geo";
-import type { Fleet, FleetCar } from "../useFleet";
+import type { FleetCar } from "../useFleet";
 
 // 색: styles.css의 --route, --text, --lane과 같은 값
-const ROUTE = "#3D8BFF", TEXT = "#F2F4F5", BLACK = "#000000", LANE = "#FFC21A";
-const TILE_LAYER = "Base";       // 브이월드 WMTS 기본 배경지도(어두운 midnight은 지도가 안 보여서 뺌)
+export const ROUTE = "#3D8BFF", TEXT = "#F2F4F5", BLACK = "#000000", LANE = "#FFC21A";
+export const TILE_LAYER = "Base";       // 브이월드 WMTS 기본 배경지도(어두운 midnight은 지도가 안 보여서 뺌)
 
-const ll = (p: LatLon): [number, number] => [p.lat, p.lon];
-const tag = (cls: string, text: string) =>
+export const ll = (p: LatLon): [number, number] => [p.lat, p.lon];
+export const tag = (cls: string, text: string) =>
   L.divIcon({ className: "", html: `<span class="tag ${cls}">${text}</span>`, iconSize: undefined, iconAnchor: [0, 30] });
 const dot = (cls: string) => L.divIcon({ className: "", html: `<span class="dot ${cls}"></span>`, iconSize: [14, 14], iconAnchor: [7, 7] });
 
@@ -72,7 +72,7 @@ function FitStep({ state }: { state: State }) {
 }
 
 // 위에서 본 차. 북쪽을 향하게 그리고 진행 방향만큼 돌린다.
-const carSvg = (kind: RideKind) => `
+export const carSvg = (kind: RideKind) => `
 <svg viewBox="0 0 26 44" width="26" height="44" aria-hidden="true">
   <rect x="2" y="2" width="22" height="40" rx="8" fill="${kind === "robo" ? TEXT : LANE}" stroke="${BLACK}" stroke-width="2"/>
   <path d="M6 12 Q13 7 20 12 L19 18 H7 Z" fill="${BLACK}" opacity=".85"/>
@@ -112,17 +112,19 @@ function Car({ state, dispatch, onProgress, speed }: CarProps) {
     if (!plan) { m.remove(); return; }
     m.addTo(map);
     if (plan.follow) map.setZoom(17, { animate: true });
+    let cur: { at: LatLon; heading: number } | null = null;
     const put = (f: number) => {
       const { at, heading } = along(plan.path, f);
+      cur = { at, heading };
       m.setLatLng(ll(at));
       if (plan.follow) map.panTo(ll(at), { animate: false });   // 주행 중: 차를 화면 가운데에
       const el = m.getElement()?.querySelector<HTMLElement>(".car-body");
       if (el) el.style.transform = `rotate(${heading}deg)`;
     };
-    if (!plan.move) { put(1); return; }
+    if (!plan.move) { put(1); onProgress({ f: 1, secLeft: 0, at: cur!.at, heading: cur!.heading }); return; }
     const len = Math.max(1, pathLength(plan.path));
     let raf = 0, last = 0, f = 0, prev = performance.now();
-    const report = () => onProgress({ f, secLeft: ((1 - f) * len) / (SIM_MPS * mult.current) });
+    const report = () => onProgress({ f, secLeft: ((1 - f) * len) / (SIM_MPS * mult.current), at: cur?.at, heading: cur?.heading });
     const tick = (now: number) => {
       const dt = Math.min(0.1, (now - prev) / 1000);   // 탭이 잠깐 멈췄다 돌아와도 순간이동하지 않게
       prev = now;
@@ -143,7 +145,7 @@ function Car({ state, dispatch, onProgress, speed }: CarProps) {
 // 차 12대 중 다른 차: 작은 차 아이콘, 재배치 중이면 흐리게
 // 상태·방향(10도 단위)이 같으면 아이콘을 다시 만들지 않는다(10fps로 다시 그려도 DOM을 갈아 끼우지 않게)
 const iconCache = new Map<string, L.DivIcon>();
-const fleetIcon = (c: FleetCar) => {
+export const fleetIcon = (c: FleetCar) => {
   const deg = Math.round(c.heading / 10) * 10, key = `${c.state}:${deg}`;
   let icon = iconCache.get(key);
   if (!icon) {
@@ -158,10 +160,10 @@ const fleetIcon = (c: FleetCar) => {
 const WORLD: [number, number][] = [[30, 120], [30, 135], [42, 135], [42, 120]];
 
 type MapProps = { state: State; dispatch: (a: Action) => void; vworldKey: string | null; onProgress: (p: Progress) => void;
-                  speed: number; zone: Zone | null; fleet: Fleet };
+                  speed: number; zone: Zone | null };
 
 // 서비스 지역 밖은 어둡게, 경계는 점선. 경계가 바뀔 때만 다시 그린다.
-const ZoneOverlay = memo(function ZoneOverlay({ rings: r }: { rings: [number, number][][] }) {
+export const ZoneOverlay = memo(function ZoneOverlay({ rings: r }: { rings: [number, number][][] }) {
   return (
     <>
       <Polygon positions={[WORLD, ...r]} interactive={false} pathOptions={{ stroke: false, fillColor: "#000", fillOpacity: 0.38 }} />
@@ -170,7 +172,7 @@ const ZoneOverlay = memo(function ZoneOverlay({ rings: r }: { rings: [number, nu
   );
 });
 
-export function MapView({ state, dispatch, vworldKey, onProgress, speed, zone, fleet }: MapProps) {
+export function MapView({ state, dispatch, vworldKey, onProgress, speed, zone }: MapProps) {
   const zoneRings = useMemo(() => (zone ? rings(zone.geometry.coordinates) : null), [zone]);
   const { step, origin, dest } = state;
   const choosing = step === "origin" || step === "dest";
@@ -189,13 +191,6 @@ export function MapView({ state, dispatch, vworldKey, onProgress, speed, zone, f
                      attribution="배경지도 © 브이월드 | 주소 © 행정안전부 | 경로 © 카카오모빌리티" />
         )}
         {zoneRings && <ZoneOverlay rings={zoneRings} />}
-        {fleet.passengers.map((p) => (
-          <CircleMarker key={p.id} center={ll(p.pos)} radius={7} interactive={false}
-                        pathOptions={{ color: "#fff", weight: 3, fillColor: "#FF8A3D", fillOpacity: 1 }} />
-        ))}
-        {fleet.cars.filter((c) => c.state !== "busy" && c.state !== "mine" && !(c.id === state.carId && riding)).map((c) => (
-          <Marker key={c.id} position={ll(c.pos)} icon={fleetIcon(c)} interactive={false} />
-        ))}
         <Events dispatch={dispatch} active={choosing} />
         <Fly state={state} />
         <FitStep state={state} />
