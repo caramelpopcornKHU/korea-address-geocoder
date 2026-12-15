@@ -190,6 +190,17 @@ def route_api(from_lat: float = Query(..., ge=33, le=39), from_lon: float = Quer
     return route(from_lat, from_lon, to_lat, to_lon)
 
 
+@app.get("/zone")
+def zone_api(zone_id: str = "gangnam", cars: int = Query(12, ge=1, le=100)):
+    """데모 서비스 지역(지금은 강남구)의 경계와 구역(법정동)별 빈 차 목표 대수.
+    목표 대수는 동별 지상 주건물 수에 비례(수요 데이터 대신). 경계는 약 5m 단순화, localhost 화면 전용."""
+    from api.zone import zone
+    z = zone(zone_id, cars)
+    if z is None:
+        raise HTTPException(404, "그런 서비스 지역이 없음")
+    return z
+
+
 # 택시 호출 데모 화면 (api/static). API 경로들 뒤에 붙인다.
 app.mount("/app", StaticFiles(directory=Path(__file__).parent / "static", html=True), name="app")
 

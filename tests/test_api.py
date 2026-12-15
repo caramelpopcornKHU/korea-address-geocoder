@@ -189,3 +189,17 @@ def test_route_parses_kakao_shape_without_network(monkeypatch):
     monkeypatch.delenv("KAKAO_REST_API_KEY", raising=False)
     assert client.get("/route", params={"from_lat": 37.5, "from_lon": 127.0, "to_lat": 37.51, "to_lon": 127.01}).json()["status"] == "unavailable"
     assert client.get("/route", params={"from_lat": 10, "from_lon": 127.0, "to_lat": 37.51, "to_lon": 127.01}).status_code == 422
+
+
+def test_zone_split_and_api():
+    """/zone: 강남구 경계와 법정동별 목표 대수(합 = 차 대수). 좌표는 보지 않고 모양만 확인."""
+    from api.zone import split
+    assert split([5, 3, 2], 10) == [5, 3, 2]
+    assert sum(split([4936, 4455, 190, 280], 12)) == 12
+    assert split([0, 0], 3) == [0, 0]
+    z = client.get("/zone").json()
+    assert z["name"] == "강남구" and z["geometry"]["type"] == "MultiPolygon"
+    assert len(z["areas"]) == 14 and sum(a["target"] for a in z["areas"]) == 12
+    top = max(z["areas"], key=lambda a: a["n_bldg"])
+    assert top["name"] == "역삼동" and top["target"] >= 2
+    assert client.get("/zone", params={"zone_id": "nowhere"}).status_code == 404
