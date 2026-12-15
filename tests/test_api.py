@@ -202,4 +202,7 @@ def test_zone_split_and_api():
     assert len(z["areas"]) == 14 and sum(a["target"] for a in z["areas"]) == 12
     top = max(z["areas"], key=lambda a: a["n_bldg"])
     assert top["name"] == "역삼동" and top["target"] >= 2
+    # 도로 위 대기 지점: 동마다 있고, 모두 경위도 범위 안(좌표 값 자체는 보지 않음)
+    assert all(len(a["spots"]) > 0 for a in z["areas"])
+    assert all(len(p) == 2 and 124 < p[0] < 132 and 33 < p[1] < 39 for a in z["areas"] for p in a["spots"])
     assert client.get("/zone", params={"zone_id": "nowhere"}).status_code == 404

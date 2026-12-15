@@ -3,7 +3,8 @@ import type { LatLon } from "./api";
 
 export type Multi = number[][][][];   // MultiPolygon coordinates
 
-export type Area = { emd_cd: string; name: string; n_bldg: number; target: number; geometry: { type: string; coordinates: Multi } };
+export type Area = { emd_cd: string; name: string; n_bldg: number; target: number; geometry: { type: string; coordinates: Multi };
+                     spots: [number, number][] };   // spots: 도로 위 대기 지점 [경도, 위도]
 export type Zone = { zone_id: string; name: string; cars: number; geometry: { type: string; coordinates: Multi }; areas: Area[] };
 
 function inRing(p: LatLon, ring: number[][]): boolean {
@@ -33,6 +34,14 @@ export function randomIn(m: Multi): LatLon {
     if (inMulti(p, m)) return p;
   }
   const [x, y] = m[0][0][0];
+  return { lat: y, lon: x };
+}
+
+// 도로 위 대기 지점 하나(없으면 경계 안 무작위 점). area를 주면 그 동 안에서, 없으면 강남구 전체에서.
+export function randomSpot(z: Zone, area?: Area): LatLon {
+  const pool = area ? area.spots : z.areas.flatMap((a) => a.spots);
+  if (!pool.length) return randomIn(area ? area.geometry.coordinates : z.geometry.coordinates);
+  const [x, y] = pool[Math.floor(Math.random() * pool.length)];
   return { lat: y, lon: x };
 }
 

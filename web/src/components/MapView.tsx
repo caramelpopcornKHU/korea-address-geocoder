@@ -145,11 +145,11 @@ function Car({ state, dispatch, onProgress, speed }: CarProps) {
 // 차 12대 중 다른 차: 작은 차 아이콘, 재배치 중이면 흐리게
 // 상태·방향(10도 단위)이 같으면 아이콘을 다시 만들지 않는다(10fps로 다시 그려도 DOM을 갈아 끼우지 않게)
 const iconCache = new Map<string, L.DivIcon>();
-export const fleetIcon = (c: FleetCar) => {
-  const deg = Math.round(c.heading / 10) * 10, key = `${c.state}:${deg}`;
+export const fleetIcon = (c: FleetCar, selected = false) => {
+  const deg = Math.round(c.heading / 10) * 10, key = `${c.state}:${deg}:${selected}`;
   let icon = iconCache.get(key);
   if (!icon) {
-    icon = L.divIcon({ className: `car fleet ${c.state}`,
+    icon = L.divIcon({ className: `car fleet ${c.state}${selected ? " selected" : ""}`,
       html: `<div class="car-body" style="transform:rotate(${deg}deg)">${carSvg("robo")}</div>`, iconSize: [26, 44], iconAnchor: [13, 22] });
     iconCache.set(key, icon);
   }

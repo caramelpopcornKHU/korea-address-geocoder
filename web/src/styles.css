@@ -49,7 +49,6 @@ p { margin: 4px 0; }
 .control-head h2 { margin: 0; font-size: var(--t-md); }
 .control-map { position: relative; flex: 1; min-height: 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
 .control-map .map { position: absolute; inset: 0; }
-.car.fleet.mine-ctl .car-body { filter: drop-shadow(0 0 6px #3D8BFF); }
 .console { width: 200px; flex: none; padding: 20px 0; display: flex; flex-direction: column; gap: 10px; color: var(--text); }
 .console h1 { font-size: var(--t-md); margin: 0 0 4px; }
 .console .ghost { text-align: left; padding: 10px 14px; border-radius: var(--r-control); font-size: var(--t-sm); }
@@ -119,6 +118,14 @@ p { margin: 4px 0; }
 .car.fleet .car-body { transform-origin: 13px 22px; scale: .78; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
 .car.fleet.reposition { opacity: .55; }
 .car.fleet.pickup .car-body { filter: drop-shadow(0 0 5px #FF8A3D); }
+.car.fleet.busy .car-body { filter: drop-shadow(0 0 5px #FF8A3D) brightness(.75); }
+.car.fleet { cursor: pointer; }
+.car.fleet.selected .car-body { scale: 1; filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 8px #fff); }
+.control-card { position: absolute; left: 12px; bottom: 28px; z-index: 600; display: flex; flex-direction: column; gap: 4px;
+  max-width: 260px; padding: 10px 12px; border-radius: 12px; background: var(--surface); color: var(--text);
+  border: 1px solid var(--line); font-size: var(--t-sm); }
+.control-card.hint { padding: 6px 10px; }
+.control-card button { align-self: flex-start; margin-top: 4px; }
 .car-body { width: 26px; height: 44px; filter: drop-shadow(0 0 6px rgba(61,139,255,.55)); transition: transform .25s ease; }
 
 /* ---------- 아래 시트 */
