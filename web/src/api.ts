@@ -65,6 +65,7 @@ export const api = {
   route: (a: LatLon, b: LatLon) =>
     get<Route>(`/route?${new URLSearchParams({ from_lat: a.lat.toFixed(6), from_lon: a.lon.toFixed(6), to_lat: b.lat.toFixed(6), to_lon: b.lon.toFixed(6) })}`)
       .catch((): Route => ({ status: "unavailable", reason: "서버 연결 실패" })),
+  zone: () => get<import("./geo").Zone>("/zone"),
   geocode: (q: string) => get<GeocodeBody>(`/geocode?${new URLSearchParams({ q })}`),
 };
 

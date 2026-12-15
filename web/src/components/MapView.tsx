@@ -1,11 +1,13 @@
 // 지도: 브이월드 배경지도(어두운 판), 가운데 고정 핀, 정확도 원, 승차·하차 표시, 핀→출입구 점선,
 // 경로 선(카카오 길찾기, 없으면 'ㄱ'자 흉내), 그 선을 따라 움직이는 차
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import L from "leaflet";
-import { Circle, MapContainer, Marker, Polyline, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { Circle, CircleMarker, MapContainer, Marker, Polygon, Polyline, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import type { LatLon } from "../api";
 import { along, elbow, pathLength, SIM_MPS, type Progress } from "../ride";
 import { pickupPoint, routePath, type Action, type RideKind, type State } from "../state";
+import { rings, type Zone } from "../geo";
+import type { Fleet, FleetCar } from "../useFleet";
 
 // 색: styles.css의 --route, --text, --lane과 같은 값
 const ROUTE = "#3D8BFF", TEXT = "#F2F4F5", BLACK = "#000000", LANE = "#FFC21A";
@@ -138,9 +140,38 @@ function Car({ state, dispatch, onProgress, speed }: CarProps) {
   return null;
 }
 
-type MapProps = { state: State; dispatch: (a: Action) => void; vworldKey: string | null; onProgress: (p: Progress) => void; speed: number };
+// 차 12대 중 다른 차: 작은 차 아이콘, 재배치 중이면 흐리게
+// 상태·방향(10도 단위)이 같으면 아이콘을 다시 만들지 않는다(10fps로 다시 그려도 DOM을 갈아 끼우지 않게)
+const iconCache = new Map<string, L.DivIcon>();
+const fleetIcon = (c: FleetCar) => {
+  const deg = Math.round(c.heading / 10) * 10, key = `${c.state}:${deg}`;
+  let icon = iconCache.get(key);
+  if (!icon) {
+    icon = L.divIcon({ className: `car fleet ${c.state}`,
+      html: `<div class="car-body" style="transform:rotate(${deg}deg)">${carSvg("robo")}</div>`, iconSize: [26, 44], iconAnchor: [13, 22] });
+    iconCache.set(key, icon);
+  }
+  return icon;
+};
 
-export function MapView({ state, dispatch, vworldKey, onProgress, speed }: MapProps) {
+// 서비스 지역 밖을 덮는 면: 아주 큰 사각형에 강남구 모양 구멍
+const WORLD: [number, number][] = [[30, 120], [30, 135], [42, 135], [42, 120]];
+
+type MapProps = { state: State; dispatch: (a: Action) => void; vworldKey: string | null; onProgress: (p: Progress) => void;
+                  speed: number; zone: Zone | null; fleet: Fleet };
+
+// 서비스 지역 밖은 어둡게, 경계는 점선. 경계가 바뀔 때만 다시 그린다.
+const ZoneOverlay = memo(function ZoneOverlay({ rings: r }: { rings: [number, number][][] }) {
+  return (
+    <>
+      <Polygon positions={[WORLD, ...r]} interactive={false} pathOptions={{ stroke: false, fillColor: "#000", fillOpacity: 0.38 }} />
+      <Polygon positions={r} interactive={false} pathOptions={{ color: ROUTE, weight: 2, dashArray: "6 6", fill: false }} />
+    </>
+  );
+});
+
+export function MapView({ state, dispatch, vworldKey, onProgress, speed, zone, fleet }: MapProps) {
+  const zoneRings = useMemo(() => (zone ? rings(zone.geometry.coordinates) : null), [zone]);
   const { step, origin, dest } = state;
   const choosing = step === "origin" || step === "dest";
   const riding = step === "dispatch" || step === "boarding" || step === "riding" || step === "arrived" || step === "done";
@@ -149,7 +180,7 @@ export function MapView({ state, dispatch, vworldKey, onProgress, speed }: MapPr
   const { approach, ride } = paths(state);
   return (
     <div className="map-wrap">
-      <MapContainer center={ll(state.center)} zoom={17} minZoom={6} maxZoom={19} zoomControl={false}
+      <MapContainer center={ll(state.center)} zoom={15} minZoom={12} maxZoom={19} zoomControl={false}
                     attributionControl className="map">
         {vworldKey && (
           // 브이월드 WMTS 배경지도(확대 6~19). 약관상 브이월드 지도로 만든 것임을 표기한다.
@@ -157,6 +188,14 @@ export function MapView({ state, dispatch, vworldKey, onProgress, speed }: MapPr
                      minZoom={6} maxZoom={19}
                      attribution="배경지도 © 브이월드 | 주소 © 행정안전부 | 경로 © 카카오모빌리티" />
         )}
+        {zoneRings && <ZoneOverlay rings={zoneRings} />}
+        {fleet.passengers.map((p) => (
+          <CircleMarker key={p.id} center={ll(p.pos)} radius={7} interactive={false}
+                        pathOptions={{ color: "#fff", weight: 3, fillColor: "#FF8A3D", fillOpacity: 1 }} />
+        ))}
+        {fleet.cars.filter((c) => c.state !== "busy" && c.state !== "mine" && !(c.id === state.carId && riding)).map((c) => (
+          <Marker key={c.id} position={ll(c.pos)} icon={fleetIcon(c)} interactive={false} />
+        ))}
         <Events dispatch={dispatch} active={choosing} />
         <Fly state={state} />
         <FitStep state={state} />

@@ -34,16 +34,17 @@ export type State = {
   dest: Place | null;
   rideKind: RideKind;
   carFrom: LatLon | null;     // 호출 때 차가 출발한 곳(지도에만 그린다)
+  carId: string | null;       // 배차된 차(차 12대 중 하나)
   approach: Route | null;     // 차 → 승차 지점 경로(카카오, 없으면 'ㄱ'자 흉내)
   ride: Route | null;         // 승차 지점 → 하차 지점 경로
   rideFor: string | null;     // ride 경로가 어떤 승차·하차 쌍의 것인지
 };
 
-export const START: LatLon = { lat: 37.5665, lon: 126.978 };   // 서울시청 부근(공개된 일반 위치)
+export const START: LatLon = { lat: 37.5006, lon: 127.0364 };   // 역삼역 근처(공개된 일반 위치, 강남구 안)
 
 export const initial: State = {
   step: "origin", center: START, moving: false, accuracy: 0, located: null,
-  programmatic: false, flyTo: null, origin: null, dest: null, rideKind: "robo", carFrom: null,
+  programmatic: false, flyTo: null, origin: null, dest: null, rideKind: "robo", carFrom: null, carId: null,
   approach: null, ride: null, rideFor: null,
 };
 
@@ -58,7 +59,7 @@ export type Action =
   | { type: "edit"; which: "origin" | "dest" }
   | { type: "setRideKind"; kind: RideKind }
   | { type: "setRide"; route: Route; key: string }
-  | { type: "call"; carFrom: LatLon; approach: Route }
+  | { type: "call"; carFrom: LatLon; approach: Route; carId: string }
   | { type: "carArrived" }
   | { type: "board" }
   | { type: "rideEnded" }
@@ -101,7 +102,7 @@ export function reducer(s: State, a: Action): State {
     case "setRide":
       return { ...s, ride: a.route, rideFor: a.key };
     case "call":
-      return { ...s, step: "dispatch", carFrom: a.carFrom, approach: a.approach };
+      return { ...s, step: "dispatch", carFrom: a.carFrom, approach: a.approach, carId: a.carId };
     case "carArrived":
       return s.step === "dispatch" ? { ...s, step: "boarding" } : s;
     case "board":

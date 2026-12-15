@@ -3,28 +3,30 @@ import { useEffect, useState } from "react";
 import { api, distance, meters, type ReverseBody, type ReverseItem } from "../api";
 import { pickupPoint, rideKey, type Action, type Place, type State } from "../state";
 import type { ReverseState } from "../useReverse";
-import { carStart, pathLength, elbow, realMinutes, won, minutes, type Progress, type Speed } from "../ride";
+import { pathLength, elbow, realMinutes, won, minutes, type Progress } from "../ride";
+import { inMulti, type Zone } from "../geo";
+import type { Fleet } from "../useFleet";
 import { RideSheet } from "./RideSheet";
 
 type Props = { state: State; rev: ReverseState; dispatch: (a: Action) => void; onLocate: () => void;
-               progress: Progress; speed: Speed; onSpeed: () => void };
+               progress: Progress; zone: Zone | null; fleet: Fleet };
 
-export function Sheet({ state, rev, dispatch, onLocate, progress, speed, onSpeed }: Props) {
+export function Sheet({ state, rev, dispatch, onLocate, progress, zone, fleet }: Props) {
   switch (state.step) {
     case "origin":
     case "dest":
-      return <ChoosePlace state={state} rev={rev} dispatch={dispatch} onLocate={onLocate} progress={progress} speed={speed} onSpeed={onSpeed} />;
+      return <ChoosePlace state={state} rev={rev} dispatch={dispatch} onLocate={onLocate} progress={progress} zone={zone} fleet={fleet} />;
     case "pickup":
       return <ChoosePickup state={state} dispatch={dispatch} />;
     case "summary":
-      return <Summary state={state} dispatch={dispatch} />;
+      return <Summary state={state} dispatch={dispatch} fleet={fleet} />;
     default:
-      return <RideSheet state={state} dispatch={dispatch} progress={progress} speed={speed} onSpeed={onSpeed} />;
+      return <RideSheet state={state} dispatch={dispatch} progress={progress} />;
   }
 }
 
 // ---------------------------------------------------------------- 출발지·도착지 핀
-function ChoosePlace({ state, rev, dispatch, onLocate }: Props) {
+function ChoosePlace({ state, rev, dispatch, onLocate, zone }: Props) {
   const isDest = state.step === "dest";
   const verb = isDest ? "내릴게요" : "탈게요";
   const [busy, setBusy] = useState(false);
@@ -51,6 +53,11 @@ function ChoosePlace({ state, rev, dispatch, onLocate }: Props) {
   if (isDest && state.origin && !state.dest && distance(state.center, state.origin.pin) < 1 && !state.moving) {
     return <section className="sheet">{head}<h2>어디서 내릴까요?</h2>
       <p className="muted">지도를 움직여 하차 핀을 놓거나, 위 검색창에 도착지를 입력하세요.</p></section>;
+  }
+  // 서비스 지역(강남구) 밖이면 고를 수 없다
+  if (zone && !state.moving && !inMulti(state.center, zone.geometry.coordinates)) {
+    return <section className="sheet">{head}<h2>서비스 지역 밖입니다</h2>
+      <p className="muted">지금은 {zone.name} 안에서만 {isDest ? "내릴" : "탈"} 수 있어요. 지도에서 밝은 곳으로 핀을 옮겨 주세요.</p></section>;
   }
   if (state.moving || rev.kind === "loading" || rev.kind === "idle") {
     return <section className="sheet">{head}<div className="skeleton" aria-busy="true"><span /><span /></div>
@@ -141,7 +148,7 @@ function ChoosePickup({ state, dispatch }: { state: State; dispatch: (a: Action)
 }
 
 // ---------------------------------------------------------------- 확인
-function Summary({ state, dispatch }: { state: State; dispatch: (a: Action) => void }) {
+function Summary({ state, dispatch, fleet }: { state: State; dispatch: (a: Action) => void; fleet: Fleet }) {
   const o = state.origin!, d = state.dest!;
   const pick = pickupPoint(o);
   const key = rideKey(o, d);
@@ -159,12 +166,14 @@ function Summary({ state, dispatch }: { state: State; dispatch: (a: Action) => v
   const ok = r?.status === "ok";
   const fallbackM = pathLength(elbow(pick, d.pin));
 
+  const [noCar, setNoCar] = useState(false);
   async function call() {
-    setCalling(true);
-    const from = carStart(pick);
-    const approach = await api.route(from, pick);   // 차가 오는 길도 실제 도로로
+    // 가까운 빈 차 3대 중 카카오 도착 시간이 가장 짧은 차. 빈 차가 없으면 기다리라고 한다.
+    setCalling(true); setNoCar(false);
+    const got = await fleet.pickForMe(pick);
     setCalling(false);
-    dispatch({ type: "call", carFrom: from, approach });
+    if (!got) return setNoCar(true);
+    dispatch({ type: "call", carFrom: got.from, approach: got.route, carId: got.id });
   }
 
   return (
@@ -194,9 +203,10 @@ function Summary({ state, dispatch }: { state: State; dispatch: (a: Action) => v
         ))}
       </div>
       <p className="muted small">
-        {ok ? "경로·시간·요금은 카카오모빌리티 길찾기 결과예요. 시연에서는 빠르게 움직이고, 빨리감기로 더 빠르게 할 수 있어요."
+        {ok ? "경로·시간·요금은 카카오모빌리티 길찾기 결과예요. 시연에서는 빠르게 움직이고, 왼쪽 조작판의 빨리감기로 더 빠르게 할 수 있어요. 가까운 빈 차 3대 중 가장 빨리 오는 차가 와요."
             : r ? `길찾기를 못 해서(${r.reason ?? r.status}) 꺾인 직선으로 보여 드려요.` : "경로를 찾는 중…"}
       </p>
+      {noCar && <p className="note">지금 빈 차가 없어요. 잠시 뒤 다시 불러 주세요.</p>}
       <div className="actions">
         <button className="primary wide" disabled={calling} onClick={call}>
           {calling ? "차를 찾는 중…" : state.rideKind === "robo" ? "자율주행차 부르기" : "택시 부르기"}

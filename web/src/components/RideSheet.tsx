@@ -1,18 +1,19 @@
 // 타기(흉내): 차가 옴 → 탑승 → 주행 → 도착 → 하차
 // 주행 중 위쪽 판: 다음 회전 안내와 남은 거리를 크게(차 계기판처럼).
 import { meters, type Route } from "../api";
-import { elbow, guideMarks, minutes, pathLength, realMinutes, won, type Progress, type Speed } from "../ride";
+import { elbow, guideMarks, minutes, pathLength, realMinutes, won, type Progress } from "../ride";
 import { pickupPoint, type Action, type State } from "../state";
 
-type Props = { state: State; dispatch: (a: Action) => void; progress: Progress; speed: Speed; onSpeed: () => void };
+type Props = { state: State; dispatch: (a: Action) => void; progress: Progress };
 
 // 시연용 차량 표시(실제 차량·사람이 아님)
 const CAR = { robo: { name: "자율주행차 R-07", plate: "시험운행 07" }, driver: { name: "기사님 택시", plate: "서울 32바 4821" } };
 
 const okRoute = (r: Route | null) => (r?.status === "ok" ? r : null);
 
-export function RideSheet({ state, dispatch, progress: { f: progress, secLeft }, speed, onSpeed }: Props) {
-  const o = state.origin!, d = state.dest!, kind = state.rideKind, car = CAR[kind];
+export function RideSheet({ state, dispatch, progress: { f: progress, secLeft } }: Props) {
+  const o = state.origin!, d = state.dest!, kind = state.rideKind;
+  const car = kind === "robo" && state.carId ? { name: `자율주행차 ${state.carId}`, plate: `시험운행 ${state.carId.slice(2)}` } : CAR[kind];
   const pick = pickupPoint(o);
   const where = o.pickup === "entrance" ? `${o.label} 출입구` : `${o.label} 핀 자리`;
   const ride = okRoute(state.ride);
@@ -26,7 +27,6 @@ export function RideSheet({ state, dispatch, progress: { f: progress, secLeft },
     return (
       <section className="sheet">
         <Panel kicker={`${where}로 오는 중`} big={`${left}초`} sub={`${meters(apM * (1 - progress))} 남음${ap?.duration_s ? `, 실제로는 ${minutes(ap.duration_s)}` : ""}`} progress={progress} />
-        <Speedo speed={speed} onSpeed={onSpeed} />
         <Vehicle car={car} note={kind === "robo" ? "도착하면 문이 열려요" : "기사님이 승차 지점으로 오고 있어요"} />
       </section>
     );
@@ -56,7 +56,6 @@ export function RideSheet({ state, dispatch, progress: { f: progress, secLeft },
           big={next ? next.text : meters(total - done)}
           sub={`${d.label}까지 ${meters(total - done)}, ${left}초 뒤 도착 (실제 ${realTime})`}
           progress={progress} turn={!!next} />
-        <Speedo speed={speed} onSpeed={onSpeed} />
         {!ride && <p className="muted small">길찾기를 못 해서 꺾인 직선으로 움직여요.</p>}
       </section>
     );
@@ -98,18 +97,6 @@ function Panel({ kicker, big, sub, progress, turn }: { kicker: string; big: stri
       <div className={`panel-big ${turn ? "turn" : ""}`}>{big}</div>
       <div className="panel-sub">{sub}</div>
       <div className="panel-bar" aria-hidden="true"><span style={{ width: `${progress * 100}%` }} /></div>
-    </div>
-  );
-}
-
-// 빨리감기: 누를 때마다 1 → 2 → 4 → 8배속 → 1
-function Speedo({ speed, onSpeed }: { speed: Speed; onSpeed: () => void }) {
-  return (
-    <div className="speedo">
-      <button className="ghost" onClick={onSpeed} aria-label={`빨리감기, 지금 ${speed}배속`}>
-        <span aria-hidden="true">▶▶</span> {speed}배속
-      </button>
-      <span className="muted small">누를 때마다 빨라져요</span>
     </div>
   );
 }

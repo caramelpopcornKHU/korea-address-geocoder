@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { api } from "./api";
 import { MapView } from "./components/MapView";
 import { SearchBox } from "./components/SearchBox";
@@ -6,6 +6,9 @@ import { Sheet } from "./components/Sheet";
 import { initial, reducer } from "./state";
 import { useReverse } from "./useReverse";
 import { nextSpeed, type Progress, type Speed } from "./ride";
+import type { Zone } from "./geo";
+import { useFleet } from "./useFleet";
+import { Console } from "./components/Console";
 
 export default function App() {
   const [state, dispatch] = useReducer(reducer, initial);
@@ -16,6 +19,19 @@ export default function App() {
   const [speed, setSpeed] = useState<Speed>(1);
   const choosing = state.step === "origin" || state.step === "dest";
   const rev = useReverse(state.center, state.accuracy, choosing, state.moving);
+  const [zone, setZone] = useState<Zone | null>(null);
+  const fleet = useFleet(zone, speed);
+
+  useEffect(() => { api.zone().then(setZone).catch(() => setZone(null)); }, []);
+
+  // 내 차: 내리면 하차 지점에 빈 차로 남고, 호출 없이 처음으로 돌아가면 제자리 대기로
+  const myCar = useRef<string | null>(null);
+  useEffect(() => {
+    if (state.carId && state.step !== "done") myCar.current = state.carId;
+    if (!myCar.current) return;
+    if (state.step === "done") { fleet.release(myCar.current, state.dest?.pin); myCar.current = null; }
+    else if (!state.carId) { fleet.release(myCar.current); myCar.current = null; }
+  }, [state.step, state.carId]);   // eslint-disable-line react-hooks/exhaustive-deps -- 단계가 바뀔 때만
 
   useEffect(() => { api.config().then((c) => setKey(c.vworld_key)).catch(() => setKey(null)); }, []);
 
@@ -36,6 +52,8 @@ export default function App() {
   }, []);
 
   return (
+    <div className="stage">
+    <Console fleet={fleet} zone={zone} speed={speed} onSpeed={() => setSpeed(nextSpeed)} />
     <div className={`app step-${state.step}`}>
       <header className="top">
         {choosing ? (
@@ -45,11 +63,12 @@ export default function App() {
           <div className="title"><span className="brand">택시 부르기</span><span className="muted small">주소 찾기 시연</span></div>
         )}
       </header>
-      {vworldKey !== undefined && <MapView state={state} dispatch={dispatch} vworldKey={vworldKey} onProgress={setProgress} speed={speed} />}
+      {vworldKey !== undefined && <MapView state={state} dispatch={dispatch} vworldKey={vworldKey} onProgress={setProgress} speed={speed} zone={zone} fleet={fleet} />}
       <div className={`sheet-wrap ${searchOpen ? "dim" : ""}`} aria-live="polite">
         {locNote && <p className="note sheet-note">{locNote}</p>}
-        <Sheet state={state} rev={rev} dispatch={dispatch} onLocate={locate} progress={progress} speed={speed} onSpeed={() => setSpeed(nextSpeed)} />
+        <Sheet state={state} rev={rev} dispatch={dispatch} onLocate={locate} progress={progress} zone={zone} fleet={fleet} />
       </div>
+    </div>
     </div>
   );
 }
