@@ -1,248 +1,199 @@
 """지오코딩 흐름 그림(docs/img/geocode_flow_*.svg)을 만든다.
 
-예시의 단계·결과는 지금 엔진에 실제로 넣어 확인한 값이다(2026-12-13). 좌표는 그림에 넣지 않는다.
+1번은 전체 흐름, 2~6번은 예시다. 예시는 지나간 길만 파랗게 칠한다.
+예시의 단계·결과는 엔진에 실제로 넣어 확인한 값이다(2026-12-13). 좌표는 그림에 넣지 않는다.
 실행: python -m scripts.draw_geocode_flow
 """
 from pathlib import Path
 from xml.sax.saxutils import escape
 
 OUT = Path(__file__).resolve().parent.parent / "docs" / "img"
-W = 1280
-FONT = "'Malgun Gothic','Noto Sans KR',sans-serif"
-INK, SUB, LINE, BG = "#1f2328", "#59636e", "#d0d7de", "#f6f8fa"
-ACC, ACC_BG = "#0969da", "#ddf4ff"
-STATUS = {"ok": ("#1a7f37", "#dafbe1", "ok · 하나로 확정"),
-          "ambiguous": ("#9a6700", "#fff8c5", "ambiguous · 후보 여럿"),
-          "not_found": ("#cf222e", "#ffebe9", "not_found · 못 찾음")}
-STEPS = ["도로명", "지번", "도로명 오타", "필지(땅)", "'로·동' 빠짐", "건물명"]
-STEP_DESC = ["도로명주소 그대로", "동·리 지번 그대로", "비슷한 도로 이름", "건물 없는 땅 → 연속지적도", "'역삼 737' 같은 입력", "건물·단지 이름"]
-SHAPES = ["도로명", "동 지번", "리 지번", "그 밖(이름 등)"]
+W = 1000
+FONT = "'Noto Sans KR','Malgun Gothic',sans-serif"
+INK, GREY, LINE, PANEL = "#16202b", "#526070", "#cfd8e2", "#f1f5f9"
+BLUE, BLUE_BG, FAINT = "#1f5fbf", "#e8f0fb", "#8793a0"      # FAINT: 가지 않은 길의 글자
+STATUS = {"ok": ("하나로 확정", "주소와 좌표", "#1a7f37", "#dafbe1"),
+          "ambiguous": ("후보 여럿", "후보 목록과 이유", "#8a5a00", "#fff3c4"),
+          "not_found": ("못 찾음", "못 찾은 이유", "#c11f2b", "#ffe6e4")}
 
-
-def tw(s, fs):
-    """글자 폭 어림값."""
-    return sum(fs * (1.0 if ord(c) > 0x2000 else 0.58) for c in s)
+# 주소 형식별 세 갈래: (형식, 설명, 첫째 방법, 예, 둘째 방법, 예). 순서와 규칙은 engine/matchers.py
+LANES = [("도로명", "로·길 + 번호", "도로명 그대로", "테헤란로 152", "비슷한 도로명", "테헤렌로 → 테헤란로"),
+         ("지번", "동·리 + 번호", "지번 그대로", "역삼동 737", "건물 없는 땅", "세곡동 76-3 (연속지적도)"),
+         ("그 밖", "이름 등", "‘로·동’이 빠진 주소", "역삼 737", "건물 이름", "강남파이낸스센터")]
+CW, GAP = 240, 20                                            # 갈래 폭, 갈래 사이
+X = [210 + i * (CW + GAP) for i in range(3)]
+C = [x + CW // 2 for x in X]
+FULL = X[2] + CW - X[0]
 
 
 class Svg:
-    def __init__(self):
-        self.p = []
+    def __init__(self, top=0):
+        self.p, self.top = [], top                           # top: 제목이 차지하는 높이만큼 아래로 민다
 
-    def add(self, s):
-        self.p.append(s)
+    def text(self, x, y, s, fs=18, fill=INK, bold=False, anchor="middle"):
+        self.p.append(f'<text x="{x}" y="{y + self.top}" font-size="{fs}" fill="{fill}" '
+                      f'font-weight="{700 if bold else 400}" text-anchor="{anchor}">{escape(s)}</text>')
 
-    def text(self, x, y, s, fs=16, fill=INK, weight="normal", anchor="start"):
-        self.add(f'<text x="{x:.0f}" y="{y:.0f}" font-size="{fs}" fill="{fill}" font-weight="{weight}" '
-                 f'text-anchor="{anchor}">{escape(s)}</text>')
-
-    def rect(self, x, y, w, h, fill="#fff", stroke=LINE, r=10, dash=False, sw=1.5):
+    def rect(self, x, y, w, h, fill="#fff", stroke=LINE, sw=2, dash=False):
         d = ' stroke-dasharray="6 5"' if dash else ""
-        self.add(f'<rect x="{x:.0f}" y="{y:.0f}" width="{w:.0f}" height="{h:.0f}" rx="{r}" fill="{fill}" '
-                 f'stroke="{stroke}" stroke-width="{sw}"{d}/>')
+        self.p.append(f'<rect x="{x}" y="{y + self.top}" width="{w}" height="{h}" rx="10" fill="{fill}" '
+                      f'stroke="{stroke}" stroke-width="{sw}"{d}/>')
 
-    def chip(self, x, y, label, value=None, fill=BG, stroke=LINE, color=INK, fs=16):
-        """[라벨 값] 모양 칩. 오른쪽 끝 x를 돌려준다."""
-        lw = tw(label, fs - 2) if label else 0
-        vw = tw(value, fs) if value else 0
-        w = 24 + lw + (12 if label and value else 0) + vw
-        self.rect(x, y, w, 36, fill, stroke, r=18)
-        cx = x + 12
-        if label:
-            self.text(cx, y + 24, label, fs - 2, SUB)
-            cx += lw + 12
-        if value:
-            self.text(cx, y + 24, value, fs, color, "bold")
-        return x + w
+    def line(self, *points, on=True, arrow=False):
+        """점을 잇는 꺾은선. arrow면 끝(아래쪽)에 화살촉을 단다."""
+        color = BLUE if on else LINE
+        x, y = points[-1]
+        pts = list(points[:-1]) + [(x, y - 10 if arrow else y)]
+        self.p.append(f'<polyline points="{" ".join(f"{a},{b + self.top}" for a, b in pts)}" fill="none" '
+                      f'stroke="{color}" stroke-width="3" stroke-linejoin="round"/>')
+        if arrow:
+            y += self.top
+            self.p.append(f'<path d="M{x - 8} {y - 12}H{x + 8}L{x} {y}Z" fill="{color}"/>')
 
-    def arrow_down(self, x, y1, y2):
-        self.add(f'<line x1="{x}" y1="{y1}" x2="{x}" y2="{y2 - 8}" stroke="{SUB}" stroke-width="2"/>'
-                 f'<path d="M{x - 6},{y2 - 10} L{x},{y2} L{x + 6},{y2 - 10} Z" fill="{SUB}"/>')
+    def stage(self, y, num, *title, sub=None):
+        """왼쪽의 단계 번호와 이름."""
+        if num:
+            self.p.append(f'<circle cx="44" cy="{y - 6 + self.top}" r="14" fill="{BLUE}"/>')
+            self.text(44, y, num, 17, "#fff", True)
+        for i, t in enumerate(title):
+            self.text(68, y + i * 26, t, 20, INK, True, "start")
+        if sub:
+            self.text(68, y + len(title) * 26, sub, 16, GREY, anchor="start")
 
     def save(self, path, h):
+        h += self.top
         body = "\n".join(self.p)
         path.write_bytes((f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{h}" viewBox="0 0 {W} {h}" '
                           f'font-family="{FONT}">\n<rect width="{W}" height="{h}" fill="#ffffff"/>\n{body}\n</svg>\n')
                          .encode("utf-8"))
 
 
-X0, LABEL_W, CX = 40, 210, 280          # 행 왼쪽, 단계 이름 칸 폭, 내용 시작 x
-ROW_W = W - 2 * X0
-GAP = 34
-
-
-def stage(s, y, h, num, name, sub=None):
-    """한 단계의 바탕 상자와 왼쪽 이름표."""
-    s.rect(X0, y, ROW_W, h, "#ffffff", LINE, r=12)
-    s.rect(X0, y, LABEL_W, h, BG, LINE, r=12)
-    if num:
-        s.add(f'<circle cx="{X0 + 30}" cy="{y + h / 2}" r="15" fill="{INK}"/>')
-        s.text(X0 + 30, y + h / 2 + 6, num, 16, "#fff", "bold", "middle")
-    s.text(X0 + 56, y + h / 2 + (0 if sub else 6), name, 18, INK, "bold")
-    if sub:
-        s.text(X0 + 56, y + h / 2 + 22, sub, 13, SUB)
+def method(s, i, y, name, note, state):
+    """찾는 방법 한 칸. state: info(전체 흐름) / hit(여기서 찾음) / miss(없어서 다음으로) / off(가지 않음)"""
+    if state == "hit":
+        s.rect(X[i], y, CW, 88, BLUE_BG, BLUE, 3)
+    else:
+        s.rect(X[i], y, CW, 88, dash=state == "off", stroke=GREY if state == "miss" else LINE)
+    s.text(C[i], y + 37, name, 21, FAINT if state == "off" else INK, True)
+    s.text(C[i], y + 68, {"hit": "✓ ", "miss": "✗ "}.get(state, "") + note, 18,
+           {"hit": BLUE, "off": FAINT}.get(state, GREY), state == "hit")
 
 
 def draw(ex, path):
-    s = Svg()
-    s.text(X0, 52, ex["title"], 28, INK, "bold")
-    s.text(X0, 84, ex["subtitle"], 16, SUB)
-    y = 110
-    mid = X0 + LABEL_W / 2
+    lane, stop = ex.get("lane"), ex.get("stop")              # 예시만: 간 갈래(0~2), 찾은 방법(1 또는 2)
+    s = Svg(100 if "title" in ex else 0)
+    if "title" in ex:
+        s.text(30, -48, ex["title"], 28, INK, True, "start")
+        s.text(30, -14, ex["subtitle"], 18, GREY, anchor="start")
 
-    # 입력
-    stage(s, y, 76, "", "입력")
-    s.rect(CX, y + 16, tw(ex["input"], 22) + 40, 44, "#fff", INK, r=8, sw=2)
-    s.text(CX + 20, y + 46, ex["input"], 22, INK, "bold")
-    if ex.get("input_note"):
-        s.text(CX + tw(ex["input"], 22) + 60, y + 44, ex["input_note"], 15, SUB)
-    y += 76; s.arrow_down(mid, y, y + GAP); y += GAP
+    s.stage(62, "", "입력")
+    s.rect(X[0], 28, FULL, 56, "#fff", INK)
+    s.text(C[1], 65, ex["input"], 25, INK, True)
+    s.line((C[1], 84), (C[1], 116), arrow=True)
 
-    # ① 다듬기
-    stage(s, y, 76, "1", "다듬기", "공백·지역·쉼표 뒤")
-    x = CX
-    for label, value in ex["norm"]:
-        x = s.chip(x, y + 20, label, value) + 12
-    y += 76; s.arrow_down(mid, y, y + GAP); y += GAP
+    s.stage(158, "1", "다듬기")
+    region, body, rest = ex["parts"]
+    for i, (t, note) in enumerate([(region, "찾을 지역"), (body, "찾을 주소"),
+                                   (rest or "없음", "찾을 때 쓰지 않음" if rest else "쉼표 뒤 상세 주소")]):
+        on = i == 1
+        s.rect(X[i], 118, CW, 78, BLUE_BG if on else PANEL, BLUE if on else PANEL)
+        s.text(C[i], 151, t, 22, GREY if i == 2 else INK, bool(t != "없음"))
+        s.text(C[i], 180, note, 17, BLUE if on else GREY)
 
-    # ② 모양 읽기
-    stage(s, y, 76, "2", "모양 읽기", "어떤 주소 모양인가")
-    x = CX
-    for i, name in enumerate(SHAPES):
-        on = ex["shape"] == i
-        x = s.chip(x, y + 20, None, name, ACC_BG if on else "#fff", ACC if on else LINE,
-                   ACC if on else SUB) + 12
-        if on and ex.get("shape_note"):
-            s.text(x + 4, y + 44, ex["shape_note"], 15, ACC)
-            x += tw(ex["shape_note"], 15) + 24
-    y += 76; s.arrow_down(mid, y, y + GAP); y += GAP
+    # 가지 않은 길을 먼저 그리고, 간 길을 위에 덮는다
+    order = sorted(range(3), key=lambda i: i == lane)
+    for i in order:
+        on = lane is None or i == lane
+        s.line((C[1], 196), (C[1], 220), (C[i], 220), (C[i], 252), on=on, arrow=True)
+        s.line((C[i], 332), (C[i], 366), on=on, arrow=True)
+        to_second = lane is None or (on and stop == 2)
+        s.line((C[i], 456), (C[i], 512), on=to_second, arrow=True)
+        s.text(C[i] + 16, 490, "없으면", 17, BLUE if to_second else FAINT, to_second, "start")
+        s.line((C[i], 602), (C[i], 630), (C[1], 630), on=to_second)
+    if stop == 1:                                            # 첫 방법에서 찾으면 둘째를 건너뛰고 결과로
+        edge = X[lane] + CW
+        s.line((edge, 412), (edge + GAP // 2, 412), (edge + GAP // 2, 630), (C[1], 630))
+    s.line((C[1], 630), (C[1], 664), arrow=True)
 
-    # ③ 찾기 사다리
-    lh = 172
-    stage(s, y, lh, "3", "찾기", "위에서부터, 찾으면 멈춤")
-    bw, gap = 142, 18
-    for i, name in enumerate(STEPS):
-        bx, by = CX + i * (bw + gap), y + 22
-        state, note = ex["ladder"].get(i + 1, ("off", ""))
-        if state == "stop":
-            s.rect(bx, by, bw, 62, ACC_BG, ACC, r=10, sw=2.5)
-            fill = ACC
-        elif state == "pass":
-            s.rect(bx, by, bw, 62, BG, "#8c959f", r=10)
-            fill = SUB
-        elif state == "info":
-            s.rect(bx, by, bw, 62, "#fff", INK, r=10)
-            fill = INK
+    s.stage(290, "2", "주소 형식", "구분")
+    s.stage(414, "3", "찾기", sub="찾으면 바로 멈춤")
+    for i, (kind, desc, m1, eg1, m2, eg2) in enumerate(LANES):
+        on = lane is None or i == lane
+        s.rect(X[i], 254, CW, 78, BLUE if on else PANEL, BLUE if on else PANEL)
+        s.text(C[i], 288, kind, 23, "#fff" if on else FAINT, True)
+        s.text(C[i], 317, desc, 17, "#fff" if on else FAINT)
+        if lane is None:
+            states, notes = ("info", "info"), (eg1, eg2)
+        elif not on:
+            states, notes = ("off", "off"), (eg1, eg2)
+        elif stop == 1:
+            states, notes = ("hit", "off"), (ex["notes"][0], "가지 않음")
         else:
-            s.rect(bx, by, bw, 62, "#fff", LINE, r=10, dash=True)
-            fill = "#afb8c1"
-        s.text(bx + bw / 2, by + 26, str(i + 1), 14, fill, "bold", "middle")
-        s.text(bx + bw / 2, by + 48, name, 16, fill, "bold", "middle")
-        if i < 5:
-            s.text(bx + bw + gap / 2, by + 37, "→", 16, "#8c959f", "bold", "middle")
-        mark = {"stop": "✓ ", "pass": "✗ "}.get(state, "")
-        for k, line in enumerate(note.split("\n")):
-            s.text(bx + bw / 2, by + 88 + k * 20, (mark if k == 0 else "") + line, 14,
-                   ACC if state == "stop" else (INK if state == "info" else SUB),
-                   "bold" if state == "stop" else "normal", "middle")
-    foot = ex.get("ladder_foot") or "✓ 여기서 찾고 멈춤   ✗ 이 단계에선 못 찾아 다음으로   점선 = 가지 않은 단계"
-    s.text(CX, y + lh - 16, foot, 14, SUB)
-    y += lh; s.arrow_down(mid, y, y + GAP); y += GAP
+            states, notes = ("miss", "hit"), ex["notes"]
+        method(s, i, 368, m1, notes[0], states[0])
+        method(s, i, 514, m2, notes[1], states[1])
 
-    # ④ 표시 붙이기
-    stage(s, y, 76, "4", "표시 붙이기", "어떻게 찾았나")
-    x = CX
-    for label, value in ex["label"]:
-        x = s.chip(x, y + 20, label, value) + 12
-    y += 76; s.arrow_down(mid, y, y + GAP); y += GAP
-
-    # 출력
-    out = ex["output"]
-    oh = 40 + 36 * len(out["lines"]) + 20
-    stage(s, y, oh, "", "출력")
-    if "statuses" in out:
-        x = CX
-        for st in out["statuses"]:
-            c, bg, label = STATUS[st]
-            x = s.chip(x, y + 20, None, label, bg, c, c) + 12
-        ly = y + 20 + 36 + 26
-    else:
-        c, bg, label = STATUS[out["status"]]
-        s.chip(CX, y + 20, None, label, bg, c, c)
-        ly = y + 20 + 36 + 26
-    for line in out["lines"]:
-        bold = not line.startswith("·")
-        s.text(CX + 4, ly, line, 17 if bold else 15, INK if bold else SUB, "bold" if bold else "normal")
-        ly += 30
-    y += oh
-    s.save(path, y + 40)
+    s.stage(714, "4", "결과 설명", "붙이기")
+    if lane is None:
+        s.rect(X[0], 666, FULL, 130, PANEL, PANEL)
+        for i, (code, (name, gives, color, bg)) in enumerate(STATUS.items()):
+            x = 226 + i * 248
+            s.rect(x, 682, 232, 98, bg, bg)
+            s.text(x + 116, 712, code, 20, color, True)
+            s.text(x + 116, 740, name, 19, INK, True)
+            s.text(x + 116, 766, gives, 17, GREY)
+        s.save(path, 830)
+        return
+    name, _, color, bg = STATUS[ex["status"]]
+    h = 86 + 30 * len(ex["answer"])
+    s.rect(X[0], 666, FULL, h, bg, bg)
+    s.text(X[0] + 24, 702, f"{ex['status']} · {name}", 21, color, True, "start")
+    y = 736
+    for a in ex["answer"]:
+        s.text(X[0] + 24, y, a, 20, INK, True, "start")
+        y += 30
+    s.text(X[0] + 24, y, ex["label"], 17, GREY, anchor="start")
+    s.save(path, 666 + h + 34)
 
 
+GN = "서울 강남구"
 EX = [
-    dict(file="geocode_flow_1.svg", title="지오코딩: 주소 → 좌표, 전체 흐름",
-         subtitle="입력 문자열 하나가 네 단계를 거쳐 답이 된다",
-         input="주소 문자열 하나", input_note="예: 서울 강남구 테헤란로 152, 3층",
-         norm=[(None, "공백·줄표 정리"), (None, "시도·시군구 읽기"), (None, "쉼표 뒤 떼어 두기"), ("남는 것", "본문")],
-         shape=-1, shape_note=None,
-         ladder={i + 1: ("info", d) for i, d in enumerate(["도로명주소\n그대로", "동·리 지번\n그대로", "비슷한\n도로 이름", "건물 없는 땅\n연속지적도", "'역삼 737'\n같은 입력", "건물·단지\n이름"])},
-         ladder_foot="찾으면 그 자리에서 멈춘다 · 후보는 입력의 시도·시군구로 좁힌다 · 도로명 모양은 3까지, 지번 모양은 4까지만 간다",
-         label=[("level", "무엇으로 찾았나"), ("flags", "고쳐 읽은 것"), ("이유", "하나로 못 정한 까닭")],
-         output=dict(statuses=["ok", "ambiguous", "not_found"],
-                     lines=["주소(도로명·지번) + 좌표 (x, y)", "· 모호하면 후보 목록, 못 찾으면 이유를 준다"])),
-    dict(file="geocode_flow_2.svg", title="예시 1 · 도로명주소",
-         subtitle="1단계에서 바로 찾는다. 쉼표 뒤 '3층'은 떼어 두고 찾는 데 쓰지 않는다",
-         input="서울 강남구 테헤란로 152, 3층",
-         norm=[("시도", "서울특별시"), ("시군구", "강남구"), ("본문", "테헤란로 152"), ("쉼표 뒤", "3층")],
-         shape=0, shape_note="테헤란로 + 152",
-         ladder={1: ("stop", "테헤란로 152\n있음")},
-         label=[("level", "ROAD"), ("flags", "DETAIL_IGNORED"), (None, "'3층'은 안 씀")],
-         output=dict(status="ok", lines=["서울특별시 강남구 테헤란로 152 (강남파이낸스센터)",
-                                         "· 지번: 역삼동 737   · 좌표: 건물 (x, y)"])),
-    dict(file="geocode_flow_3.svg", title="예시 2 · 지번주소",
-         subtitle="도로명 모양이 아니라 1단계를 건너뛰고, 2단계에서 지번으로 찾는다",
-         input="서울 강남구 역삼동 737",
-         norm=[("시도", "서울특별시"), ("시군구", "강남구"), ("본문", "역삼동 737")],
-         shape=1, shape_note="역삼동 + 737",
-         ladder={1: ("pass", "도로명\n모양 아님"), 2: ("stop", "역삼동 737\n주소 1개")},
-         label=[("level", "JIBUN")],
-         output=dict(status="ok", lines=["서울특별시 강남구 테헤란로 152 (강남파이낸스센터)",
-                                         "· 지번: 역삼동 737   · 좌표: 건물 (x, y)"])),
-    dict(file="geocode_flow_4.svg", title="예시 3 · 도로명 오타",
-         subtitle="'테헤렌로'는 없는 도로라 1단계에서 못 찾고, 3단계에서 비슷한 이름으로 찾는다",
-         input="서울 강남구 테헤렌로 152",
-         norm=[("시도", "서울특별시"), ("시군구", "강남구"), ("본문", "테헤렌로 152")],
-         shape=0, shape_note="테헤렌로 + 152",
-         ladder={1: ("pass", "테헤렌로\n없음"), 2: ("pass", "지번\n모양 아님"), 3: ("stop", "강남구 안에서\n테헤란로")},
-         label=[("level", "ROAD"), ("flags", "TYPO"), (None, "고쳐 읽었다는 표시")],
-         output=dict(status="ok", lines=["서울특별시 강남구 테헤란로 152 (강남파이낸스센터)",
-                                         "· 고쳐 읽은 답이라 TYPO를 달아 준다   · 좌표: 건물 (x, y)"])),
-    dict(file="geocode_flow_5.svg", title="예시 4 · 건물이 없는 땅",
-         subtitle="주소DB에는 건물이 있는 지번만 있다. 없으면 연속지적도에서 그 땅(필지)을 찾는다",
-         input="서울 강남구 세곡동 76-3",
-         norm=[("시도", "서울특별시"), ("시군구", "강남구"), ("본문", "세곡동 76-3")],
-         shape=1, shape_note="세곡동 + 76-3",
-         ladder={1: ("pass", "도로명\n모양 아님"), 2: ("pass", "주소DB에 없음\n(건물 없음)"),
-                 3: ("pass", "지번 모양이라\n건너뜀"), 4: ("stop", "연속지적도에\n필지 있음")},
-         label=[("level", "PARCEL"), (None, "필지 수준 (참고용)")],
-         output=dict(status="ok", lines=["필지: 서울특별시 강남구 세곡동 76-3 (지목 대)",
-                                         "· 좌표: 필지 안의 한 점 (x, y) · 측량 효력 없음, 입구 아님"])),
-    dict(file="geocode_flow_6.svg", title="예시 5 · 같은 지번에 건물 여러 채",
-         subtitle="지번 하나에 도로명주소가 둘 이상이면 어느 건물인지 고르지 않고 후보를 준다",
-         input="서울 강남구 개포동 155",
-         norm=[("시도", "서울특별시"), ("시군구", "강남구"), ("본문", "개포동 155")],
-         shape=1, shape_note="개포동 + 155",
-         ladder={1: ("pass", "도로명\n모양 아님"), 2: ("stop", "주소 2개\n찾음")},
-         label=[("level", "LOT"), ("이유", "SAME_LOT"), (None, "같은 지번, 건물 여러 채")],
-         output=dict(status="ambiguous", lines=["후보 1: 서울특별시 강남구 개포로 410 (수도전기공업고등학교)",
-                                                "후보 2: 서울특별시 강남구 개포로 408 (한국외국인학교)",
-                                                "· 좌표: 지번 필지 안의 한 점 (x, y), 참고용 · 건물은 후보에서 고른다"])),
+    dict(input="서울 강남구 테헤란로 152, 3층", parts=(GN, "테헤란로 152", "3층")),
+    dict(title="예시 1 · 도로명주소", subtitle="적힌 도로명 그대로 바로 찾는다. 쉼표 뒤 ‘3층’은 찾을 때 쓰지 않는다",
+         input="서울 강남구 테헤란로 152, 3층", parts=(GN, "테헤란로 152", "3층"),
+         lane=0, stop=1, notes=("테헤란로 152 있음",), status="ok",
+         answer=["서울특별시 강남구 테헤란로 152 (강남파이낸스센터)"],
+         label="level: ROAD   ·   flags: DETAIL_IGNORED (‘3층’은 쓰지 않음)"),
+    dict(title="예시 2 · 지번주소", subtitle="지번으로 찾고, 그 자리의 도로명주소로 답한다",
+         input="서울 강남구 역삼동 737", parts=(GN, "역삼동 737", None),
+         lane=1, stop=1, notes=("역삼동 737 있음",), status="ok",
+         answer=["서울특별시 강남구 테헤란로 152 (강남파이낸스센터)"],
+         label="level: JIBUN (지번으로 찾음)"),
+    dict(title="예시 3 · 도로명 오타", subtitle="‘테헤렌로’라는 도로가 없어서, 강남구 안의 비슷한 도로명으로 찾는다",
+         input="서울 강남구 테헤렌로 152", parts=(GN, "테헤렌로 152", None),
+         lane=0, stop=2, notes=("테헤렌로 없음", "테헤란로로 고쳐 찾음"), status="ok",
+         answer=["서울특별시 강남구 테헤란로 152 (강남파이낸스센터)"],
+         label="level: ROAD   ·   flags: TYPO (오타를 고쳐 찾음)"),
+    dict(title="예시 4 · 건물이 없는 땅", subtitle="주소DB에는 건물이 있는 지번만 있다. 없으면 연속지적도에서 그 땅을 찾는다",
+         input="서울 강남구 세곡동 76-3", parts=(GN, "세곡동 76-3", None),
+         lane=1, stop=2, notes=("주소DB에 없음", "연속지적도에 있음"), status="ok",
+         answer=["필지: 서울특별시 강남구 세곡동 76-3"],
+         label="level: PARCEL (땅의 위치라 참고용, 건물 입구가 아님)"),
+    dict(title="예시 5 · 같은 지번에 건물 여러 채", subtitle="지번 하나에 도로명주소가 둘이면, 하나를 고르지 않고 후보를 모두 준다",
+         input="서울 강남구 개포동 155", parts=(GN, "개포동 155", None),
+         lane=1, stop=1, notes=("주소 2개 있음",), status="ambiguous",
+         answer=["후보 1: 서울특별시 강남구 개포로 410 (수도전기공업고등학교)",
+                 "후보 2: 서울특별시 강남구 개포로 408 (한국외국인학교)"],
+         label="level: LOT   ·   reason_code: SAME_LOT (같은 지번에 건물 여러 채)"),
 ]
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    for ex in EX:
-        draw(ex, OUT / ex["file"])
-        print(OUT / ex["file"])
+    for n, ex in enumerate(EX, 1):
+        path = OUT / f"geocode_flow_{n}.svg"
+        draw(ex, path)
+        print(path)
 
 
 if __name__ == "__main__":
